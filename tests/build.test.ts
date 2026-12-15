@@ -175,7 +175,7 @@ test('the Foundation carries no design system', () => {
   expect(yesid).toEqual(['@yesid/content-contract']);
 });
 test('deployment settings target the Worker derived from site slug', () => {
-  const config = JSON.parse(read('wrangler.jsonc'));
+  const config = Bun.JSONC.parse(read('wrangler.jsonc')) as { name: string; assets: unknown };
   expect(config.name).toBe(workerName(site.slug));
   expect(config.assets).toEqual({ directory: './build', not_found_handling: '404-page' });
 });

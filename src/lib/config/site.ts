@@ -1,3 +1,35 @@
+export type SiteTarget = 'production' | 'staging';
+
+export const PRODUCTION_ORIGIN = 'https://example.invalid';
+export const STAGING_ORIGIN = 'https://staging.example.invalid';
+
+function readSiteEnv(): string | undefined {
+  try {
+    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+    const raw =
+      (typeof process !== 'undefined' ? process.env?.SITE_ENV : undefined) ??
+      metaEnv?.PUBLIC_SITE_ENV;
+    return raw?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function resolveSiteTarget(rawEnv: string | undefined = readSiteEnv()): {
+  readonly target: SiteTarget;
+  readonly origin: string;
+  readonly workerEnv: 'staging' | undefined;
+} {
+  const clean = rawEnv?.trim();
+  if (!clean || clean === 'production') {
+    return { target: 'production', origin: PRODUCTION_ORIGIN, workerEnv: undefined };
+  }
+  if (clean === 'staging') {
+    return { target: 'staging', origin: STAGING_ORIGIN, workerEnv: 'staging' };
+  }
+  throw new Error(`Unsupported SITE_ENV "${rawEnv}": expected "production" or "staging"`);
+}
+
 export interface BusinessHours {
   /** Full English day names, as schema.org reads them. */
   readonly days: readonly string[];
@@ -6,6 +38,8 @@ export interface BusinessHours {
 }
 export interface BusinessFacts {
   readonly name: string;
+  /** Optional individual practitioner or primary author name for BlogPosting JSON-LD. */
+  readonly practitionerName?: string;
   /** A schema.org business type, such as Plumber. Defaults to Organization. */
   readonly type?: string;
   readonly phone?: string;
@@ -40,10 +74,12 @@ export interface SiteSettings {
   readonly icons?: readonly SiteIcon[];
 }
 
+export const siteTarget = resolveSiteTarget();
+
 export const site: SiteSettings = {
   slug: 'yesid.static-template',
   repository: 'yesid-dev/yesid.static-template',
-  origin: 'https://example.invalid',
+  origin: siteTarget.origin,
   languages: [
     { code: 'fr', label: 'Français', ogLocale: 'fr_CA' },
     { code: 'en', label: 'English', ogLocale: 'en_CA' },
@@ -65,7 +101,10 @@ export const site: SiteSettings = {
 };
 
 export const loginUrl = `https://login.yesid.dev/${site.slug}/`;
-export const workerName = (slug: string) => slug.replaceAll('.', '-');
+export const workerName = (slug: string, target: SiteTarget = 'production') => {
+  const base = slug.replaceAll('.', '-');
+  return target === 'staging' ? `${base}-staging` : base;
+};
 /** The sample address must never reach a real host. */
 export function assertPublishable({ origin }: Pick<SiteSettings, 'origin'>): void {
   if (new URL(origin).hostname.endsWith('.invalid')) throw new Error(`Set a real origin in site.ts before publishing, not ${origin}`);

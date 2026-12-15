@@ -9,12 +9,14 @@
     "node": ">=24 <25"
   },
   "imports": {
+    "#domains/*": "./domains/*",
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js dev",
     "prepare": "node node_modules/@sveltejs/kit/svelte-kit.js sync",
-    "check": "node node_modules/@sveltejs/kit/svelte-kit.js sync && node node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json",
+    "lint:boundaries": "bun scripts/check-boundaries.ts",
+    "check": "node node_modules/@sveltejs/kit/svelte-kit.js sync && node node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json && bun run lint:boundaries",
     "test": "bun run build && bun test tests",
     "build": "node node_modules/vite/bin/vite.js build",
     "cms:config": "bun scripts/generate-cms-config.ts",
@@ -36,6 +38,7 @@
     "@types/bun": "1.4.4",
     "@types/node": "24.0.0",
     "@types/sanitize-html": "2.16.2",
+    "dependency-cruiser": "^18.9.1",
     "parse5": "8.0.1",
     "svelte": "5.57.3",
     "svelte-check": "4.7.8",

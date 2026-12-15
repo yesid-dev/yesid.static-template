@@ -2,3 +2,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+
+# Add your client staging hostname here (for example https://staging.client.example/*) alongside workers.dev previews.
+https://:version.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex, nofollow, noarchive
