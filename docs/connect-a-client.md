@@ -84,9 +84,17 @@ First check Login itself on the production Sandbox Site, `login.yesid.dev/sandbo
 - [ ] Someone who isn't a Member gets no access to the Site.
 - [ ] Signing out ends the session.
 
-## 7. Publish
+## 7. Domain & Cloudflare collaborator access
 
-Publishing is set up separately in the README's "Start a client site". A failed build keeps the previous site up and opens an issue titled `Publishing failed`, assigned to the repository owner. The Operator handles the domain, then sets `origin` to it.
+Recommend **Cloudflare Registrar** (wholesale at-cost pricing including `.ca`, zero markup; avoid GoDaddy or upsell registrars) and keep the domain, DNS, Email Routing, Web Analytics, and production Worker in the **Client's own Cloudflare account** ($0/month Free tier):
+
+1. The Client signs into [dash.cloudflare.com](https://dash.cloudflare.com/), opens **Manage Account > Members > Invite**, enters `<operator-email>`, and assigns the **Administrator** role (never Super Administrator, so the Client keeps sole account/billing ownership and never shares a password).
+2. Because Cloudflare Workers `custom_domain: true` requires the Worker and DNS zone to live in the same Cloudflare account, this lets the Operator configure DNS, the `www.` -> apex `301` redirect rule, free **Email Routing** (`bonjour@<domain>` -> the Client's inbox, confirmed by one verification link), free cookie-free **Web Analytics** (owned by the Client), and the production Worker cleanly from one place.
+3. Mint a Worker-scoped API token in the Client's Cloudflare account for GitHub Actions (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), update `SITE_DOMAIN` in `src/lib/config/site.ts`, and run `bun run domain:sync`.
+
+## 8. Publish
+
+Publishing is set up separately in the README's "Start a client site". A failed build keeps the previous site up and opens an issue titled `Publishing failed`, assigned to the repository owner. The Operator handles the domain, then updates `SITE_DOMAIN` and runs `bun run domain:sync`.
 
 After the first authorized publish, check that `<site>/admin/` leads to `login.yesid.dev/<slug>/`, that a save publishes by itself, and that `<site>/favicon.ico` returns the Client's mark.
 
@@ -110,3 +118,4 @@ When a Client leaves, Login's [Offboarding runbook](https://app.notion.com/p/413
 1. Hand over a full working copy: transfer the repository to the Client's own GitHub account, or archive it if they don't want it.
 2. Remove the repository from the App installation's selected repositories.
 3. The Operator retires the Site in place in Login, after a database backup: `UPDATE site SET retired_at = datetime('now') WHERE slug = '<slug>'`. Its memberships and sessions end at once and every Login route for it answers 404. Retiring can't be undone, and the slug is never reused.
+4. On Cloudflare, the Client removes the Operator from **Manage Account > Members** (1 click) and rotates or deletes the deploy API token while keeping their domain, DNS, Email Routing, analytics, and Worker intact.
