@@ -15,6 +15,8 @@
   alternates={data.alternates}
   image={data.entry?.metadata.image}
   articleDate={data.entry?.collection === 'posts' ? data.entry.content.date : undefined}
+  breadcrumbs={data.breadcrumbs}
+  noindex={data.row.noindex}
 />
 <Header text={data.menu} navigation={data.navigation} alternates={data.alternates} />
 {#if data.entry}

@@ -1,18 +1,46 @@
 export type SiteTarget = 'production' | 'staging';
 
-export const PRODUCTION_ORIGIN = 'https://example.invalid';
-export const STAGING_ORIGIN = 'https://staging.example.invalid';
+/** Single source of truth for the live domain. Change this hostname (e.g. 'client.ca') and run `bun run domain:sync`. */
+export const SITE_DOMAIN = 'example.invalid';
+/** Optional override if production DNS lives outside Cloudflare while staging stays on yesid.dev. */
+const STAGING_HOST_OVERRIDE: string | undefined = undefined;
+export const STAGING_HOST = STAGING_HOST_OVERRIDE ?? `staging.${SITE_DOMAIN}`;
+/** Deterministic fallback ISO date for sitemap <lastmod> when git metadata is unavailable. */
+export const SITE_UPDATED_DATE = '2026-12-15';
 
-function readSiteEnv(): string | undefined {
+function assertBareHost(host: string, label: string): string {
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(host)) {
+    throw new Error(`Invalid ${label} "${host}": expected bare hostname without scheme, port, or slash`);
+  }
+  return host;
+}
+
+export const PRODUCTION_ORIGIN = `https://${assertBareHost(SITE_DOMAIN, 'SITE_DOMAIN')}`;
+export const STAGING_ORIGIN = `https://${assertBareHost(STAGING_HOST, 'STAGING_HOST')}`;
+
+function readPublicEnv(key: string): string | undefined {
   try {
     const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
     const raw =
-      (typeof process !== 'undefined' ? process.env?.SITE_ENV : undefined) ??
-      metaEnv?.PUBLIC_SITE_ENV;
+      (typeof process !== 'undefined' ? process.env?.[key] : undefined) ??
+      metaEnv?.[key];
     return raw?.trim() || undefined;
   } catch {
     return undefined;
   }
+}
+
+function readSiteEnv(): string | undefined {
+  return readPublicEnv('SITE_ENV') ?? readPublicEnv('PUBLIC_SITE_ENV');
+}
+
+const CF_ANALYTICS_TOKEN_RE = /^[a-f0-9]{16,64}$/i;
+
+/** Accepts only a clean Cloudflare Web Analytics hex token; ignores blank or malformed values. */
+export function resolveCfAnalyticsToken(raw: string | null | undefined): string | undefined {
+  const clean = raw?.trim();
+  if (!clean || !CF_ANALYTICS_TOKEN_RE.test(clean)) return undefined;
+  return clean.toLowerCase();
 }
 
 export function resolveSiteTarget(rawEnv: string | undefined = readSiteEnv()): {
@@ -38,13 +66,16 @@ export interface BusinessHours {
 }
 export interface BusinessFacts {
   readonly name: string;
-  /** Optional individual practitioner or primary author name for BlogPosting JSON-LD. */
+  /** Optional individual practitioner or primary author name for BlogPosting and Person JSON-LD. */
   readonly practitionerName?: string;
   /** A schema.org business type, such as Plumber. Defaults to Organization. */
   readonly type?: string;
   readonly phone?: string;
   readonly email?: string;
   readonly serviceArea?: string;
+  readonly instagramUrl?: string;
+  readonly facebookUrl?: string;
+  readonly googleProfileUrl?: string;
   readonly hours?: readonly BusinessHours[];
 }
 export interface SiteLanguage {
@@ -75,6 +106,9 @@ export interface SiteSettings {
 }
 
 export const siteTarget = resolveSiteTarget();
+/** Optional client-owned Cloudflare Web Analytics beacon token (set via PUBLIC_CF_ANALYTICS_TOKEN on production builds). */
+export const cfAnalyticsToken =
+  siteTarget.target === 'production' ? resolveCfAnalyticsToken(readPublicEnv('PUBLIC_CF_ANALYTICS_TOKEN')) : undefined;
 
 export const site: SiteSettings = {
   slug: 'yesid.static-template',
@@ -89,14 +123,15 @@ export const site: SiteSettings = {
   business: {
     name: 'Example Business',
     phone: '+1-202-555-0100',
-    email: 'hello@example.invalid',
+    email: `hello@${SITE_DOMAIN}`,
     serviceArea: 'Example Area',
     hours: [{ days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '09:00', closes: '17:00' }]
   },
-  // favicon.ico is generated from favicon.svg by `bun run icons`; keep both.
+  // favicon.ico and apple-touch-icon.png are generated from favicon.svg by `bun run icons`; keep all three.
   icons: [
     { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
-    { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }
+    { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }
   ]
 };
 

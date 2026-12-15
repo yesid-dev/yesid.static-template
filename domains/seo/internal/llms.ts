@@ -1,0 +1,83 @@
+import { escapeMarkdownLiteral } from './escape.ts';
+import type {
+  LlmsLanguageCorpus,
+  LlmsOptions,
+  LlmsPage,
+  SeoBusinessFacts,
+  SeoSiteSettings
+} from './types.ts';
+
+function factLines(facts: SeoBusinessFacts): string[] {
+  const lines: string[] = [];
+  if (facts.practitionerName) lines.push(`- Practitioner: ${escapeMarkdownLiteral(facts.practitionerName)}`);
+  if (facts.phone) lines.push(`- Phone: ${escapeMarkdownLiteral(facts.phone)}`);
+  if (facts.email) lines.push(`- Email: ${escapeMarkdownLiteral(facts.email)}`);
+  if (facts.serviceArea) lines.push(`- Service area: ${escapeMarkdownLiteral(facts.serviceArea)}`);
+  if (facts.hours?.length) {
+    const formatted = facts.hours
+      .map((slot) => `${slot.days[0]} to ${slot.days[slot.days.length - 1]}, ${slot.opens} to ${slot.closes}`)
+      .join('; ');
+    lines.push(`- Hours: ${escapeMarkdownLiteral(formatted)}`);
+  }
+  if (facts.googleProfileUrl) lines.push(`- Google profile: ${facts.googleProfileUrl}`);
+  return lines;
+}
+
+/** Generates concise, grounded llms.txt index without fabricated ratings or claims. */
+export function llmsText(settings: SeoSiteSettings, pages: readonly LlmsPage[], options: LlmsOptions = {}): string {
+  const blocks: string[] = [`# ${escapeMarkdownLiteral(settings.business.name)}`];
+  if (options.summary) {
+    blocks.push(`> ${escapeMarkdownLiteral(options.summary)}`);
+  }
+  if (options.fullTextUrl) {
+    blocks.push(`Full structured reference across all languages: ${options.fullTextUrl}`);
+  }
+
+  for (const { code, label } of settings.languages) {
+    const lines = pages
+      .filter(({ language }) => language === code)
+      .map(({ title, description, url }) => `- [${escapeMarkdownLiteral(title)}](${url}): ${escapeMarkdownLiteral(description)}`);
+    if (lines.length) {
+      blocks.push([`## ${escapeMarkdownLiteral(label)}`, ...lines].join('\n'));
+    }
+  }
+
+  if (options.optionalPages?.length) {
+    const optionalLines = options.optionalPages.map(
+      ({ title, description, url }) => `- [${escapeMarkdownLiteral(title)}](${url}): ${escapeMarkdownLiteral(description)}`
+    );
+    blocks.push(['## Optional', ...optionalLines].join('\n'));
+  }
+
+  const facts = factLines(settings.business);
+  if (facts.length) {
+    blocks.push(['## Contact', ...facts].join('\n'));
+  }
+
+  return blocks.join('\n\n') + '\n';
+}
+
+/** Generates complete structured Markdown reference (llms-full.txt) across all languages. */
+export function llmsFullText(
+  settings: SeoSiteSettings,
+  corpus: readonly LlmsLanguageCorpus[],
+  options: LlmsOptions = {}
+): string {
+  const blocks: string[] = [`# ${escapeMarkdownLiteral(settings.business.name)}`];
+  if (options.summary) {
+    blocks.push(`> ${escapeMarkdownLiteral(options.summary)}`);
+  }
+
+  const facts = factLines(settings.business);
+  if (facts.length) {
+    blocks.push(['## Verified facts', ...facts].join('\n'));
+  }
+
+  for (const lang of corpus) {
+    if (!lang.sections.length) continue;
+    const sectionBlocks = lang.sections.map(({ heading, body }) => `### ${escapeMarkdownLiteral(heading)}\n\n${body.trim()}`);
+    blocks.push([`## ${escapeMarkdownLiteral(lang.label)}`, ...sectionBlocks].join('\n\n'));
+  }
+
+  return blocks.join('\n\n') + '\n';
+}

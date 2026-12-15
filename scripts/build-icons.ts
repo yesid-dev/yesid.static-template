@@ -3,9 +3,10 @@
 // `bun run icons` writes it; `bun run icons --check` fails if it doesn't match the mark.
 import { Resvg } from '@resvg/resvg-js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { ICO, MARK } from './mark.ts';
+import { APPLE_TOUCH_ICON, ICO, MARK } from './mark.ts';
 
 const ICO_SIZES = [16, 32, 48] as const;
+const APPLE_TOUCH_SIZE = 180;
 
 /**
  * Resvg runs here with no fonts and no files beside the mark, so the same mark gives the same bytes on every
@@ -60,11 +61,22 @@ export function faviconIco(svg: string): Buffer {
   return Buffer.concat([header, ...pngs]);
 }
 
+export function appleTouchIconPng(svg: string): Buffer {
+  assertSelfContained(svg);
+  return png(svg, APPLE_TOUCH_SIZE);
+}
+
 if (import.meta.main) {
-  const ico = faviconIco(readFileSync(MARK, 'utf8'));
+  const svg = readFileSync(MARK, 'utf8');
+  const ico = faviconIco(svg);
+  const touch = appleTouchIconPng(svg);
   if (process.argv.includes('--check')) {
     if (!existsSync(ICO) || !readFileSync(ICO).equals(ico)) throw new Error(`${ICO} doesn't match ${MARK}. Run bun run icons`);
+    if (!existsSync(APPLE_TOUCH_ICON) || !readFileSync(APPLE_TOUCH_ICON).equals(touch)) {
+      throw new Error(`${APPLE_TOUCH_ICON} doesn't match ${MARK}. Run bun run icons`);
+    }
   } else {
     writeFileSync(ICO, ico);
+    writeFileSync(APPLE_TOUCH_ICON, touch);
   }
 }

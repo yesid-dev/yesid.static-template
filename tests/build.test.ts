@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { parse as parseHtml } from 'parse5';
 import { parse } from 'svelte/compiler';
-import { assertPublishable, loginUrl, site, workerName } from '../src/lib/config/site.ts';
+import { assertPublishable, cfAnalyticsToken, loginUrl, site, workerName } from '../src/lib/config/site.ts';
 import { escapeXml } from '../src/lib/seo.ts';
 import { fixedPages } from '../src/lib/site-map.ts';
 import { read, sampleCatalog } from './helpers.ts';
@@ -100,14 +100,22 @@ for (const row of map.rows) {
     }
   });
 }
-test('no built page runs JavaScript', () => {
+test('no built page runs JavaScript beyond an optional client-owned Cloudflare Web Analytics beacon', () => {
   // A Custom Design that needs JavaScript turns on `csr` in src/routes/+layout.ts and changes this test on purpose.
   const pages = (readdirSync('build', { recursive: true }) as string[]).filter((file) => file.endsWith('.html'));
   expect(pages.length).toBeGreaterThanOrEqual(map.rows.length);
   for (const file of pages) {
     const html = read(`build/${file}`);
-    // Real elements only, read by an HTML parser. Owner text is escaped, so its words never form a tag.
-    expect({ file, scripts: scriptsIn(html) }).toEqual({ file, scripts: [] });
+    const scripts = scriptsIn(html);
+    const normalized = file.replaceAll('\\', '/');
+    if (cfAnalyticsToken && normalized !== 'admin/index.html') {
+      expect(scripts).toHaveLength(1);
+      expect(scripts[0].attributes.src).toBe('https://static.cloudflareinsights.com/beacon.min.js');
+      expect(scripts[0].attributes['data-cf-beacon']).toBe(JSON.stringify({ token: cfAnalyticsToken }));
+    } else {
+      // Real elements only, read by an HTML parser. Owner text is escaped, so its words never form a tag.
+      expect({ file, scripts }).toEqual({ file, scripts: [] });
+    }
     expect({ file, preloads: modulePreloads(html) }).toEqual({ file, preloads: [] });
   }
 });
@@ -142,7 +150,7 @@ test('exact 404 output provides every language home without JS', () => {
   const html = read('build/404.html');
   expect(existsSync('build/404/index.html')).toBe(false);
   expect([...html.matchAll(/<main\b/g)]).toHaveLength(1);
-  expect(html).toContain('content="noindex"');
+  expect(html).toContain('content="noindex, nofollow"');
   for (const { code } of site.languages) {
     expect(html).toContain(`lang="${code}"`);
     expect(html).toContain(`href="${map.path('home', code)}"`);
