@@ -48,8 +48,14 @@ export function publish(
 
 if (import.meta.main) {
   const target: SiteTarget = Bun.argv.includes('--staging') ? 'staging' : 'production';
-  const cleanEnv = { ...process.env };
+  const cleanEnv: Record<string, string | undefined> = { ...process.env };
   delete cleanEnv.CLOUDFLARE_ENV;
+  for (const key of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] as const) {
+    const val = cleanEnv[key];
+    if (typeof val === 'string') {
+      cleanEnv[key] = val.replace(/^\uFEFF/, '').trim();
+    }
+  }
   publish(
     site,
     (command) => Bun.spawnSync(command, { stdout: 'inherit', stderr: 'inherit', env: cleanEnv }),

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 /** The site's mark, the source of every icon file. Kept apart from the renderer so publishing doesn't load it. */
 export const MARK = 'static/favicon.svg';
 export const ICO = 'static/favicon.ico';
+export const APPLE_TOUCH_ICON = 'static/apple-touch-icon.png';
 /**
  * The starter's placeholder artwork, known by the favicon.ico it generates. Comments, formatting and an
  * optimizer can't change that, and a client's own mark can never match it by accident.

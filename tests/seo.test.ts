@@ -1,7 +1,17 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { site, type SiteSettings } from '../src/lib/config/site.ts';
-import { businessJsonLd, llmsText, pageSeo, sitemapXml } from '../src/lib/seo.ts';
+import {
+  buildJsonLdGraph,
+  buildWebManifest,
+  businessJsonLd,
+  formatDocumentTitle,
+  llmsFullText,
+  llmsText,
+  pageSeo,
+  robotsTxt,
+  sitemapXml
+} from '#domains/seo/index.ts';
 import { createSiteMap, fixedPages } from '../src/lib/site-map.ts';
 import { read, sampleCatalog } from './helpers.ts';
 
@@ -73,4 +83,61 @@ test('pages kept out of search do not advertise a canonical address or business 
 test('every configured icon and share card is a real file', () => {
   const files = [...(site.icons ?? []).map(({ href }) => href), ...site.languages.flatMap(({ shareImage }) => shareImage ?? [])];
   for (const path of files) expect(existsSync(`static${path}`)).toBe(true);
+});
+test('document title deduplicates brand, @graph closes all @id references, and sitemap excludes noindex with valid lastmod', () => {
+  expect(formatDocumentTitle('Home', 'Client')).toBe('Home | Client');
+  expect(formatDocumentTitle('Client | Mobile Massage', 'Client')).toBe('Client | Mobile Massage');
+
+  const graph = buildJsonLdGraph({
+    origin: 'https://client.example.test',
+    canonical: 'https://client.example.test/blog/note/',
+    language: 'fr',
+    languages: ['fr', 'en'],
+    title: 'Note | Client',
+    description: 'Summary',
+    business: { name: 'Client', practitionerName: 'Jane Doe', email: 'bonjour@client.example.test' },
+    breadcrumbs: [
+      { name: 'Home', url: 'https://client.example.test/' },
+      { name: 'Note', url: 'https://client.example.test/blog/note/' }
+    ],
+    faq: [{ question: 'How?', answer: 'Easily.' }],
+    article: { headline: 'Note', description: 'Summary', datePublished: '2026-11-06' }
+  });
+  const ids = new Set(graph['@graph'].map((node) => node['@id']).filter(Boolean));
+  expect(ids.has('https://client.example.test/#business')).toBe(true);
+  expect(ids.has('https://client.example.test/#practitioner')).toBe(true);
+  expect(ids.has('https://client.example.test/#website')).toBe(true);
+  expect(ids.has('https://client.example.test/blog/note/#webpage')).toBe(true);
+  expect(ids.has('https://client.example.test/blog/note/#breadcrumb')).toBe(true);
+  expect(ids.has('https://client.example.test/blog/note/#faq')).toBe(true);
+  expect(ids.has('https://client.example.test/blog/note/#article')).toBe(true);
+
+  const mapWithNoindex = createSiteMap(settings, [
+    ...fixedPages,
+    { id: 'manage', kind: 'fixed', inFooter: true, noindex: true, slugs: { fr: 'gerer', en: 'manage' } }
+  ]);
+  const xml = sitemapXml(mapWithNoindex, settings, { defaultLastmod: '2026-12-15' });
+  expect(xml).toContain('<lastmod>2026-12-15</lastmod>');
+  expect(xml).not.toContain('/gerer/');
+  expect(xml).not.toContain('/manage/');
+
+  const full = llmsFullText(settings, [{ code: 'fr', label: 'Français', sections: [{ heading: 'Accueil', body: 'Bienvenue' }] }]);
+  expect(full).toContain('## Verified facts');
+  expect(full).toContain('### Accueil');
+
+  const robots = robotsTxt({ origin: 'https://client.example.test', llmsUrl: 'https://client.example.test/llms.txt' });
+  expect(robots).toContain('Sitemap: https://client.example.test/sitemap.xml');
+  expect(robots).toContain('# LLMs: https://client.example.test/llms.txt');
+
+  const manifest = JSON.parse(buildWebManifest({ name: 'Client', description: 'Desc', language: 'fr' }));
+  expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['/favicon.svg', '/apple-touch-icon.png']);
+});
+test('built discovery endpoints include llms-full.txt, manifest.webmanifest, and @graph JSON-LD', () => {
+  expect(read('build/llms.txt')).toContain(`${site.origin}/llms-full.txt`);
+  expect(read('build/llms-full.txt')).toContain(site.business.name);
+  expect(read('build/robots.txt')).toContain(`# LLMs: ${site.origin}/llms.txt`);
+  expect(JSON.parse(read('build/manifest.webmanifest')).name).toBe(site.business.name);
+  const homeHtml = read('build/index.html');
+  expect(homeHtml).toContain('"@graph"');
+  expect(homeHtml).toContain('rel="manifest" href="/manifest.webmanifest"');
 });

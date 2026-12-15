@@ -21,6 +21,7 @@
     "build": "node node_modules/vite/bin/vite.js build",
     "cms:config": "bun scripts/generate-cms-config.ts",
     "content:format": "bun scripts/format-content.ts",
+    "domain:sync": "bun scripts/sync-domain.ts",
     "icons": "bun scripts/build-icons.ts"
   },
   "dependencies": {

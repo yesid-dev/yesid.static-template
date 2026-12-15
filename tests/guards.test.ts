@@ -2,8 +2,15 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { publish } from '../scripts/deploy.ts';
-import { faviconIco } from '../scripts/build-icons.ts';
-import { PRODUCTION_ORIGIN, STAGING_ORIGIN, resolveSiteTarget, site } from '../src/lib/config/site.ts';
+import { appleTouchIconPng, faviconIco } from '../scripts/build-icons.ts';
+import { expectedDomainFiles, formatDomainCutoverChecklist } from '../scripts/sync-domain.ts';
+import {
+  PRODUCTION_ORIGIN,
+  resolveCfAnalyticsToken,
+  resolveSiteTarget,
+  site,
+  STAGING_ORIGIN
+} from '../src/lib/config/site.ts';
 import { handleMissingFile, prerenderPolicy } from '../src/lib/prerender.ts';
 import { read } from './helpers.ts';
 
@@ -228,8 +235,25 @@ test('a link or photo missing from Owner content warns, and any other build fail
 test('the built site carries its security headers and preview noindex rule', () => {
   const headers = read('build/_headers');
   expect(headers).toContain('/*');
+  expect(headers).toContain('Strict-Transport-Security: max-age=31536000; includeSubDomains');
   expect(headers).toContain('X-Content-Type-Options: nosniff');
   expect(headers).toContain('Referrer-Policy: strict-origin-when-cross-origin');
   expect(headers).toContain('X-Frame-Options: DENY');
+  expect(headers).toContain("connect-src 'self' https://cloudflareinsights.com");
+  expect(headers).toContain(`${STAGING_ORIGIN}/*`);
   expect(headers).toContain('X-Robots-Tag: noindex, nofollow, noarchive');
+});
+
+test('all domain-derived files, touch icon, analytics token, and cutover checklist stay in sync', () => {
+  for (const file of expectedDomainFiles()) {
+    expect({ path: file.path, content: read(file.path) }).toEqual(file);
+  }
+  expect(readFileSync('static/apple-touch-icon.png').equals(appleTouchIconPng(read('static/favicon.svg')))).toBe(true);
+  expect(resolveCfAnalyticsToken(undefined)).toBeUndefined();
+  expect(resolveCfAnalyticsToken('   ')).toBeUndefined();
+  expect(resolveCfAnalyticsToken('invalid!')).toBeUndefined();
+  expect(resolveCfAnalyticsToken(' 58CB1567d72b40d2b64ab9e9fb26eeb9 ')).toBe('58cb1567d72b40d2b64ab9e9fb26eeb9');
+  const checklist = formatDomainCutoverChecklist('client.ca').join('\n');
+  expect(checklist).toContain('www.client.ca -> https://client.ca/');
+  expect(checklist).toContain('PUBLIC_CF_ANALYTICS_TOKEN');
 });

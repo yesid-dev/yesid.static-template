@@ -7,6 +7,8 @@ export interface PageDefinition {
   readonly slugs: Readonly<Record<string, string>>;
   /** Fixed Pages reached from the footer rather than the menu, such as legal pages. */
   readonly inFooter?: boolean;
+  /** Utility routes excluded from sitemap, llms.txt, canonical tags, and JSON-LD. */
+  readonly noindex?: boolean;
 }
 export const fixedPages: readonly (PageDefinition & { id: FixedPageId })[] = [
   { id: 'home', kind: 'fixed', slugs: { fr: '', en: '', es: '' } },
@@ -32,7 +34,7 @@ export function createSiteMap(settings: SiteSettings, definitions: readonly Page
     if (slug.split('/').some((segment) => new TextEncoder().encode(segment).length > 80)) throw new Error(`Slug segment over 80 bytes: ${slug}`);
     const prefix = language === settings.defaultLanguage ? '' : `${language}/`;
     const path = `/${prefix}${slug ? `${slug.split('/').map(encodeURIComponent).join('/')}/` : ''}`;
-    return [{ id: page.id, kind: page.kind, inFooter: page.inFooter ?? false, language, path, url: new URL(path, settings.origin).href }];
+    return [{ id: page.id, kind: page.kind, inFooter: page.inFooter ?? false, noindex: page.noindex ?? false, language, path, url: new URL(path, settings.origin).href }];
   }));
   if (new Set(rows.map(({ path }) => path)).size !== rows.length) throw new Error('Duplicate page path');
   if (new Set(definitions.map(({ id }) => id)).size !== definitions.length) throw new Error('Duplicate page identity');

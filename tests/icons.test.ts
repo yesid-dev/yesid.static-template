@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { faviconIco } from '../scripts/build-icons.ts';
+import { appleTouchIconPng, faviconIco } from '../scripts/build-icons.ts';
 import { read } from './helpers.ts';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -63,10 +63,15 @@ test('pages point to the icon files alongside the root favicon.ico', () => {
   const html = read('build/index.html');
   expect(html).toContain('href="/favicon.ico"');
   expect(html).toContain('href="/favicon.svg"');
+  expect(html).toContain('href="/apple-touch-icon.png"');
 });
 
-test('favicon.ico is generated from the mark, so replacing the mark replaces it', () => {
-  expect(Buffer.compare(faviconIco(read('static/favicon.svg')), readFileSync('static/favicon.ico'))).toBe(0);
+test('favicon.ico and apple-touch-icon.png are generated from the mark, so replacing the mark replaces both', () => {
+  const svg = read('static/favicon.svg');
+  expect(Buffer.compare(faviconIco(svg), readFileSync('static/favicon.ico'))).toBe(0);
+  const touch = readFileSync('static/apple-touch-icon.png');
+  expect(Buffer.compare(appleTouchIconPng(svg), touch)).toBe(0);
+  expect([touch.readUInt32BE(16), touch.readUInt32BE(20)]).toEqual([180, 180]);
 });
 
 test('a wide or tall mark is centred in square images, never stretched or cropped', () => {
