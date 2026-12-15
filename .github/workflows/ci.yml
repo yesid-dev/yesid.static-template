@@ -25,3 +25,7 @@ jobs:
       - run: bun run check
       # Builds first, so its tests read the same output.
       - run: bun run test
+      # Proves staging origin resolution also passes all checks.
+      - run: bun run test
+        env:
+          SITE_ENV: staging

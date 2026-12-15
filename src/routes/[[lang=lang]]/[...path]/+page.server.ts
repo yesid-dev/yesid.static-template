@@ -17,7 +17,7 @@ export const load: PageServerLoad = ({ url }) => {
   const page = entry ? { ...entry.metadata, body: undefined } : localized.pages[row.id as FixedPageId];
   const titled = (rows: typeof siteMap.rows) => rows.map((item) => ({ ...item, title: localized.pages[item.id as FixedPageId].title }));
   const items = listing?.entries.map((item) => ({ entry: item, path: siteMap.path(item.id, item.language)! })) ?? [];
-  return { row, page, entry, listing, items, menu: localized.menu, footer: localized.footer,
+  return { row, page, homeDescription: localized.pages.home.description, entry, listing, items, menu: localized.menu, footer: localized.footer,
     alternates: siteMap.alternates(row.id),
     navigation: titled(siteMap.navigation(row.language)), footerLinks: titled(siteMap.footerLinks(row.language)) };
 };

@@ -61,9 +61,12 @@ test('structure is checked while owner wording stays unrestricted', () => {
   const { skip, ...missing } = source;
   expect(menuContract.safeParse(missing).success).toBe(false);
 });
-test('committed CMS config equals the contract output', () => {
+test('committed CMS config equals the contract output byte for byte', () => {
   const config = createCmsConfig();
-  expect(Bun.YAML.parse(read('cms/config.yml'))).toEqual(config);
+  const yamlText = read('cms/config.yml');
+  expect(yamlText).toBe(Bun.YAML.stringify(config, null, 2) + '\n');
+  expect(yamlText).not.toMatch(/^\s*[&*]\w+/m);
+  expect(Bun.YAML.parse(yamlText)).toEqual(config);
   expect(config.backend.repo).toBe(site.repository);
   expect(config.media_folder).toBe('static/images/uploads');
   expect(config.public_folder).toBe('/images/uploads');

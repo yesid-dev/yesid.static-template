@@ -1,15 +1,47 @@
 <script lang="ts">
-  import { businessJsonLd, pageSeo, safeJson } from '#lib/seo.ts';
+  import { articleJsonLd, businessJsonLd, pageSeo, safeJson } from '#lib/seo.ts';
   import { site } from '#lib/config/site.ts';
-  import { content } from '#lib/content/index.ts';
-  let { title, description, canonical = undefined, language, alternates = [], image = undefined, noindex = false }:
-    { title: string; description: string; canonical?: string; language: string; alternates?: { language: string; url: string }[]; image?: string; noindex?: boolean } = $props();
+  let {
+    title,
+    description,
+    homeDescription = undefined,
+    canonical = undefined,
+    language,
+    alternates = [],
+    image = undefined,
+    articleDate = undefined,
+    noindex = false
+  }: {
+    title: string;
+    description: string;
+    homeDescription?: string;
+    canonical?: string;
+    language: string;
+    alternates?: { language: string; url: string }[];
+    image?: string;
+    articleDate?: string;
+    noindex?: boolean;
+  } = $props();
   const seo = $derived(pageSeo({ language, alternates, image }, site));
   const business = $derived(businessJsonLd(site.business, {
     url: new URL(site.origin).href,
-    description: content[language].pages.home.description,
+    description: homeDescription ?? description,
     image: seo.image?.url
   }));
+  const postSchema = $derived(
+    articleDate
+      ? articleJsonLd({
+          title,
+          description,
+          url: canonical,
+          datePublished: articleDate,
+          image: seo.image?.url,
+          language,
+          authorName: site.business.name,
+          personName: site.business.practitionerName
+        })
+      : null
+  );
 </script>
 <svelte:head>
   <title>{title} | {site.business.name}</title>
@@ -25,7 +57,8 @@
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {#if canonical}<meta property="og:url" content={canonical} />{/if}
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={articleDate ? 'article' : 'website'} />
+    {#if articleDate}<meta property="article:published_time" content={articleDate} />{/if}
     <meta property="og:site_name" content={site.business.name} />
     {#if seo.ogLocale}<meta property="og:locale" content={seo.ogLocale} />{/if}
     {#each seo.ogLocaleAlternates as locale (locale)}<meta property="og:locale:alternate" content={locale} />{/each}
@@ -40,5 +73,8 @@
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     {@html `<script type="application/ld+json">${safeJson(business)}</script>`}
+    {#if postSchema}
+      {@html `<script type="application/ld+json">${safeJson(postSchema)}</script>`}
+    {/if}
   {/if}
 </svelte:head>

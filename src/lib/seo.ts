@@ -26,6 +26,31 @@ export function businessJsonLd(facts: BusinessFacts, { url, description, image }
     ...(facts.hours?.length ? { openingHoursSpecification: openingHours(facts.hours) } : {}) };
 }
 
+export interface ArticlePage {
+  readonly title: string;
+  readonly description: string;
+  readonly url?: string;
+  readonly datePublished?: string;
+  readonly image?: string;
+  readonly language?: string;
+  readonly authorName: string;
+  readonly personName?: string;
+}
+export function articleJsonLd(article: ArticlePage) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: article.title,
+    description: article.description,
+    ...(article.url ? { mainEntityOfPage: article.url, url: article.url } : {}),
+    ...(article.datePublished ? { datePublished: article.datePublished } : {}),
+    ...(article.image ? { image: article.image } : {}),
+    ...(article.language ? { inLanguage: article.language } : {}),
+    author: { '@type': 'Person', name: article.personName ?? article.authorName },
+    publisher: { '@type': 'Organization', name: article.authorName }
+  };
+}
+
 export interface PageSeoInput {
   readonly language: string;
   readonly alternates: readonly { readonly language: string; readonly url: string }[];

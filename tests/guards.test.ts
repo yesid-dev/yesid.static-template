@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { publish } from '../scripts/deploy.ts';
 import { faviconIco } from '../scripts/build-icons.ts';
-import { site } from '../src/lib/config/site.ts';
+import { PRODUCTION_ORIGIN, STAGING_ORIGIN, resolveSiteTarget, site } from '../src/lib/config/site.ts';
 import { handleMissingFile, prerenderPolicy } from '../src/lib/prerender.ts';
 import { read } from './helpers.ts';
 
@@ -61,7 +61,7 @@ test('every workflow reads the repository only, pins its actions and keeps no cr
 });
 
 test('a failed check or test stops its workflow', () => {
-  for (const file of ['ci.yml', 'deploy.yml']) {
+  for (const file of ['ci.yml', 'deploy.yml', 'staging.yml']) {
     for (const job of Object.values(workflow(file).jobs)) {
       expect(job['continue-on-error']).toBeUndefined();
       expect(job.steps.filter((step) => step['continue-on-error'] !== undefined)).toEqual([]);
@@ -79,38 +79,55 @@ test('pull requests and main run the check and the tests', () => {
   expect(runIndex(steps, 'bun run test')).toBeGreaterThan(-1);
 });
 
-test('publishing stays off unless enabled, and only ever publishes main', () => {
-  const { build, deploy } = workflow('deploy.yml').jobs;
-  expect(build.if).toContain("vars.DEPLOY_ENABLED == 'true'");
-  expect(build.if).toContain("github.ref == 'refs/heads/main'");
-  expect(build.if).not.toContain('||');
-  expect(deploy.needs).toBe('build');
-  expect(deploy.if).toBeUndefined();
+test('publishing stays off unless enabled, and only ever publishes its own branch', () => {
+  const prod = workflow('deploy.yml').jobs;
+  expect(prod.build.if).toContain("vars.DEPLOY_ENABLED == 'true'");
+  expect(prod.build.if).toContain("github.ref == 'refs/heads/main'");
+  expect(prod.build.if).not.toContain('||');
+  expect(prod.deploy.needs).toBe('build');
+  expect(prod.deploy.if).toBeUndefined();
+
+  const staging = workflow('staging.yml').jobs;
+  expect(staging.build.if).toContain("vars.STAGING_DEPLOY_ENABLED == 'true'");
+  expect(staging.build.if).toContain("github.ref == 'refs/heads/staging'");
+  expect(staging.build.if).not.toContain('||');
+  expect(staging.deploy.needs).toBe('build');
+  expect(staging.deploy.if).toBeUndefined();
 });
 
 test('only what passed the check and the tests is uploaded', () => {
-  const { build, deploy } = workflow('deploy.yml').jobs;
-  const check = runIndex(build.steps, 'bun run check');
-  const tests = runIndex(build.steps, 'bun run test');
-  expect(check).toBeGreaterThan(-1);
-  expect(tests).toBeGreaterThan(check);
-  expect(usesIndex(build.steps, 'upload-artifact')).toBeGreaterThan(tests);
-  const download = usesIndex(deploy.steps, 'download-artifact');
-  expect(download).toBeGreaterThan(-1);
-  expect(runIndex(deploy.steps, 'bun scripts/deploy.ts')).toBeGreaterThan(download);
-  expect(runIndex(deploy.steps, 'bun run build')).toBe(-1);
+  for (const [file, uploadCommand] of [
+    ['deploy.yml', 'bun scripts/deploy.ts'],
+    ['staging.yml', 'bun scripts/deploy.ts --staging']
+  ] as const) {
+    const { build, deploy } = workflow(file).jobs;
+    const check = runIndex(build.steps, 'bun run check');
+    const tests = runIndex(build.steps, 'bun run test');
+    expect(check).toBeGreaterThan(-1);
+    expect(tests).toBeGreaterThan(check);
+    expect(usesIndex(build.steps, 'upload-artifact')).toBeGreaterThan(tests);
+    const download = usesIndex(deploy.steps, 'download-artifact');
+    expect(download).toBeGreaterThan(-1);
+    expect(runIndex(deploy.steps, uploadCommand)).toBeGreaterThan(download);
+    expect(runIndex(deploy.steps, 'bun run build')).toBe(-1);
+  }
 });
 
 test('the deploy credentials reach the upload step alone, with no dependency scripts beside them', () => {
-  const file = workflow('deploy.yml');
-  expect(file.env).toBeUndefined();
-  const seeing = Object.values(file.jobs).flatMap(({ env, steps }) => {
-    expect(env).toBeUndefined();
-    return steps.filter((step) => JSON.stringify(step).includes('secrets.'));
-  });
-  expect(seeing.map(({ run }) => run)).toEqual(['bun scripts/deploy.ts']);
-  expect(file.jobs.deploy.steps.some(({ run }) => run === 'bun install --frozen-lockfile --ignore-scripts')).toBe(true);
-  expect(file.jobs.deploy.steps.some(({ run }) => run === 'bun install --frozen-lockfile')).toBe(false);
+  for (const [fileName, uploadCommand] of [
+    ['deploy.yml', 'bun scripts/deploy.ts'],
+    ['staging.yml', 'bun scripts/deploy.ts --staging']
+  ] as const) {
+    const file = workflow(fileName);
+    expect(file.env).toBeUndefined();
+    const seeing = Object.values(file.jobs).flatMap(({ env, steps }) => {
+      expect(env).toBeUndefined();
+      return steps.filter((step) => JSON.stringify(step).includes('secrets.'));
+    });
+    expect(seeing.map(({ run }) => run)).toEqual([uploadCommand]);
+    expect(file.jobs.deploy.steps.some(({ run }) => run === 'bun install --frozen-lockfile --ignore-scripts')).toBe(true);
+    expect(file.jobs.deploy.steps.some(({ run }) => run === 'bun install --frozen-lockfile')).toBe(false);
+  }
 });
 
 test('a failed publish opens an issue, from a job that runs no repository code', () => {
@@ -160,13 +177,37 @@ test.if(site.repository === 'yesid-dev/yesid.static-template')('the starter itse
   expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site' }, () => ({ exitCode: 0 }), readFileSync('static/favicon.ico'))).toThrow('sample mark');
 });
 
-test('the upload names its Worker and reports a failure', () => {
+test('the upload names its Worker, separates staging from production, and reports a failure', () => {
   const calls: string[][] = [];
   const settings = { origin: 'https://client.example.test', slug: 'client.site' };
   publish(settings, (command) => { calls.push(command); return { exitCode: 0 }; }, clientIco);
   expect(calls).toHaveLength(1);
   expect(calls[0].slice(-2)).toEqual(['--name', 'client-site']);
   expect(() => publish(settings, () => ({ exitCode: 1 }), clientIco)).toThrow('upload failed');
+
+  const stagingCalls: string[][] = [];
+  const stagingSettings = { origin: 'https://staging.client.example.test', slug: 'client.site' };
+  publish(stagingSettings, (command) => { stagingCalls.push(command); return { exitCode: 0 }; }, clientIco, 'staging');
+  expect(stagingCalls).toHaveLength(1);
+  expect(stagingCalls[0].slice(-4)).toEqual(['--env', 'staging', '--name', 'client-site-staging']);
+  expect(() => publish(settings, () => ({ exitCode: 0 }), clientIco, 'staging')).toThrow('Refused staging upload');
+  expect(() => publish(stagingSettings, () => ({ exitCode: 0 }), clientIco, 'production')).toThrow('Refused production upload');
+
+  expect(resolveSiteTarget('')).toEqual({ target: 'production', origin: PRODUCTION_ORIGIN, workerEnv: undefined });
+  expect(resolveSiteTarget('staging')).toEqual({ target: 'staging', origin: STAGING_ORIGIN, workerEnv: 'staging' });
+  expect(() => resolveSiteTarget('preview')).toThrow('Unsupported SITE_ENV');
+});
+
+test('wrangler production and staging Workers have disjoint names and disable workers.dev', () => {
+  const cfg = Bun.JSONC.parse(read('wrangler.jsonc')) as {
+    name: string;
+    workers_dev?: boolean;
+    env?: { staging?: { name: string; workers_dev?: boolean } };
+  };
+  expect(cfg.workers_dev).toBe(false);
+  expect(cfg.env?.staging).toBeDefined();
+  expect(cfg.env!.staging!.workers_dev).toBe(false);
+  expect(cfg.name).not.toBe(cfg.env!.staging!.name);
 });
 
 test('a link or photo missing from Owner content warns, and any other build failure still stops', () => {
@@ -184,10 +225,11 @@ test('a link or photo missing from Owner content warns, and any other build fail
   expect(config).not.toMatch(/handleHttpError|handleMissingId/);
 });
 
-test('the built site carries its security headers', () => {
+test('the built site carries its security headers and preview noindex rule', () => {
   const headers = read('build/_headers');
   expect(headers).toContain('/*');
   expect(headers).toContain('X-Content-Type-Options: nosniff');
   expect(headers).toContain('Referrer-Policy: strict-origin-when-cross-origin');
   expect(headers).toContain('X-Frame-Options: DENY');
+  expect(headers).toContain('X-Robots-Tag: noindex, nofollow, noarchive');
 });

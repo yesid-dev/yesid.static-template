@@ -1,10 +1,13 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
-import { site } from './src/lib/config/site.ts';
+import { site, siteTarget } from './src/lib/config/site.ts';
 import { prerenderPolicy } from './src/lib/prerender.ts';
 
 export default defineConfig({
+  define: {
+    'import.meta.env.PUBLIC_SITE_ENV': JSON.stringify(siteTarget.target)
+  },
   ssr: { noExternal: ['@yesid/content-contract'] },
   plugins: [sveltekit({
     adapter: adapter({ strict: true }),
