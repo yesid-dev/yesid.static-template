@@ -1,6 +1,6 @@
 // Everything a client site sets about itself. After any change here, run `bun run sync`.
 
-/** The live hostname, such as client.ca. */
+/** The live hostname in lowercase, such as client.ca. */
 const SITE_DOMAIN = 'example.invalid';
 
 export interface BusinessHours {

@@ -206,7 +206,12 @@ test('a target has its own host and Worker, wherever staging lives', () => {
   expect(elsewhere.origin).toBe('https://client-preview.example.test');
   expect(upload(elsewhere, madeFor(elsewhere.origin))).toHaveLength(1);
   expect(() => resolveTarget(client, 'preview')).toThrow('Unsupported SITE_ENV');
-  for (const domain of ['https://client.ca', 'client.ca/', 'client.ca:443', 'client']) expect(() => resolveTarget({ ...client, domain })).toThrow('bare hostname');
+  for (const domain of ['https://client.ca', 'client.ca/', 'client.ca:443', 'client', 'Client.ca']) {
+    expect(() => resolveTarget({ ...client, domain })).toThrow('expected a lowercase hostname');
+    expect(() => resolveTarget({ ...client, stagingHost: domain })).toThrow('expected a lowercase hostname');
+  }
+  // One address for both would let either build go to either Worker.
+  for (const name of ['production', 'staging']) expect(() => resolveTarget({ ...client, stagingHost: client.domain }, name)).toThrow('its own host');
 });
 
 test('wrangler production and staging Workers have disjoint names and disable workers.dev', () => {

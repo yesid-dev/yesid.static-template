@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { site } from '../src/lib/config/site.ts';
-import { resolveTarget, type Target } from '../src/lib/config/target.ts';
-import { assertOwnMark, ICO } from './mark.ts';
+import { isSample, resolveTarget, type Target } from '../src/lib/config/target.ts';
+import { assertOwnMark } from './mark.ts';
 
 type Run = (command: string[]) => { readonly exitCode: number | null };
 
@@ -10,7 +10,7 @@ type Run = (command: string[]) => { readonly exitCode: number | null };
  * build was made for, and `ico` its favicon.ico, so neither a wrong build nor the starter's artwork can go out.
  */
 export function publish(target: Target, { robots, ico }: { readonly robots: string; readonly ico: Uint8Array }, run: Run): void {
-  if (new URL(target.origin).hostname.endsWith('.invalid')) throw new Error(`Set a real domain in site.ts before publishing, not ${target.origin}`);
+  if (isSample(target)) throw new Error(`Set a real domain in site.ts before publishing, not ${target.origin}`);
   if (!robots.split(/\r?\n/).includes(`Sitemap: ${target.origin}/sitemap.xml`)) {
     throw new Error(`Refused ${target.name} upload: build/ was not made for ${target.origin}. Build it with SITE_ENV=${target.name}`);
   }
@@ -30,7 +30,7 @@ if (import.meta.main) {
   for (const key of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']) env[key] = env[key]?.replace(/^\uFEFF/, '').trim();
   publish(
     resolveTarget(site, Bun.argv.includes('--staging') ? 'staging' : 'production'),
-    { robots: readFileSync('build/robots.txt', 'utf8'), ico: readFileSync(ICO) },
+    { robots: readFileSync('build/robots.txt', 'utf8'), ico: readFileSync('build/favicon.ico') },
     (command) => Bun.spawnSync(command, { stdout: 'inherit', stderr: 'inherit', env })
   );
 }

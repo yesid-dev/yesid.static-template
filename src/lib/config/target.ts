@@ -7,15 +7,26 @@ export interface Target {
   readonly workerName: string;
 }
 
-export function resolveTarget({ domain, stagingHost, slug }: Pick<SiteSettings, 'domain' | 'stagingHost' | 'slug'>, name = 'production'): Target {
-  if (name !== 'production' && name !== 'staging') throw new Error(`Unsupported SITE_ENV "${name}": expected "production" or "staging"`);
-  const host = name === 'staging' ? stagingHost ?? `staging.${domain}` : domain;
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(host)) {
-    throw new Error(`Invalid ${name} host "${host}": expected a bare hostname without scheme, port or slash`);
+function bareHost(host: string): string {
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host)) {
+    throw new Error(`Invalid host "${host}" in site.ts: expected a lowercase hostname without scheme, port or slash`);
   }
-  const worker = slug.replaceAll('.', '-');
-  return { name, origin: `https://${host}`, workerName: name === 'staging' ? `${worker}-staging` : worker };
+  return host;
 }
+
+export function resolveTarget({ domain, stagingHost, slug }: Pick<SiteSettings, 'domain' | 'stagingHost' | 'slug'>, name = 'production'): Target {
+  const live = bareHost(domain);
+  const staging = bareHost(stagingHost ?? `staging.${domain}`);
+  // The upload tells the two builds apart by their address.
+  if (staging === live) throw new Error(`Staging needs its own host in site.ts, not ${live}`);
+  const worker = slug.replaceAll('.', '-');
+  if (name === 'production') return { name, origin: `https://${live}`, workerName: worker };
+  if (name === 'staging') return { name, origin: `https://${staging}`, workerName: `${worker}-staging` };
+  throw new Error(`Unsupported SITE_ENV "${name}": expected "production" or "staging"`);
+}
+
+/** The sample domain, which nothing may be published to. */
+export const isSample = ({ origin }: Target): boolean => new URL(origin).hostname.endsWith('.invalid');
 
 /** Accepts only a clean Cloudflare Web Analytics token; ignores blank or malformed values. */
 export function resolveAnalyticsToken(raw: string | undefined): string | undefined {

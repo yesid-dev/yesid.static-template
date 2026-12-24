@@ -1,15 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { site } from '../src/lib/config/site.ts';
-import { resolveTarget, type Target } from '../src/lib/config/target.ts';
+import { isSample, resolveTarget, type Target } from '../src/lib/config/target.ts';
 import { createCmsConfig } from '../src/lib/content/cms.ts';
 
 function wranglerConfig(production: Target, staging: Target, compatibilityDate: string): string {
   const host = ({ origin }: Target) => JSON.stringify(new URL(origin).hostname);
-  const hasRealDomain = !new URL(production.origin).hostname.endsWith('.invalid');
-  const prodRoutes = hasRealDomain
+  const prodRoutes = !isSample(production)
     ? ['  "routes": [', `    { "pattern": ${host(production)}, "custom_domain": true }`, '  ],']
     : [];
-  const stagingRoutes = hasRealDomain
+  const stagingRoutes = !isSample(staging)
     ? [
         '      "assets": { "directory": "./build", "not_found_handling": "404-page" },',
         '      "routes": [',
