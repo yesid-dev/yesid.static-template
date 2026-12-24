@@ -159,11 +159,12 @@ test('exact 404 output provides every language home without JS', () => {
   }
 });
 test('footer pages are linked from the footer, not the menu', () => {
-  const linksIn = (element: string) => htmlElements(read('build/index.html'), element).flatMap(({ name, attributes }) => name === 'a' ? attributes.href ?? [] : []);
-  const footer = linksIn('footer');
-  if (footer.length === 0) return; // A Custom Design may mark up its footer another way.
+  const html = read('build/index.html');
+  const linksIn = (element: string) => htmlElements(html, element).flatMap(({ name, attributes }) => name === 'a' ? attributes.href ?? [] : []);
+  // A Custom Design may mark up its footer another way.
+  const hasFooter = htmlElements(html).some(({ name }) => name === 'footer');
   for (const { id } of fixedPages.filter(({ inFooter }) => inFooter)) {
-    expect(footer).toContain(map.path(id, site.defaultLanguage)!);
+    if (hasFooter) expect(linksIn('footer')).toContain(map.path(id, site.defaultLanguage)!);
     expect(linksIn('nav')).not.toContain(map.path(id, site.defaultLanguage)!);
   }
 });
@@ -171,7 +172,7 @@ test('a page kept out of search names no canonical address and carries no busine
   const elements = htmlElements(read('build/404.html'));
   expect(elements.length).toBeGreaterThan(0);
   expect(elements.filter(({ name, attributes }) => name === 'link' && attributes.rel === 'canonical')).toEqual([]);
-  expect(elements.filter(({ name }) => name === 'script')).toEqual([]);
+  expect(elements.filter(({ name, attributes }) => name === 'script' && attributes.type === 'application/ld+json')).toEqual([]);
 });
 test('admin uses a noindex meta refresh and visible login link', () => {
   const html = read('build/admin/index.html');
