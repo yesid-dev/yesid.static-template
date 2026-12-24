@@ -52,7 +52,7 @@ test('collection create, edit and delete update listings, routes and translation
   expect(created.map.path('resources:manual', 'es')).toBeUndefined();
   const edited = createCatalog(settings, resourcePages, [resources], { ...sources, './resources/manual.en.md': source('Handbook') });
   expect(edited.find('resources:manual', 'en')?.metadata.title).toBe('Handbook');
-  expect(edited.map.path('resources:manual', 'en')).toBe('/en/resources/manual/');
+  expect(edited.map.alternates('resources:manual').map(({ path }) => path)).toEqual(['/guides/manual/', '/en/resources/manual/']);
   const removed = createCatalog(settings, resourcePages, [resources], {});
   expect(removed.listing('resources', 'fr')?.entries).toHaveLength(0);
   expect(removed.map.find('resources:manual', 'fr')).toBeUndefined();

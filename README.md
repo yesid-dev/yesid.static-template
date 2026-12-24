@@ -13,7 +13,7 @@ You need Bun (`.bun-version`) and Node 24 (`.node-version`).
 1. Create a private repository: `gh repo create <owner>/<repo> --private --template yesid-dev/yesid.static-template --clone`. Then run `bun install --frozen-lockfile`.
 2. Set the site's facts in `src/lib/config/site.ts`: domain, slug, repository, languages and Business Facts. Leave out what you don't know: nothing is published for a missing fact.
 3. Replace `static/favicon.svg` with the client's mark, as paths with no text or linked files, and run `bun run icons`.
-4. Fill `src/lib/content/<name>.<language>.json`, and shape what the Owner can edit in `src/lib/content/contract.ts`. Then run `bun run content:format`.
+4. Fill `src/lib/content/<name>.<language>.json`, replace or remove the sample entries in `src/lib/content/posts/` and `projects/`, and shape what the Owner can edit in `src/lib/content/contract.ts`. Then run `bun run content:format`.
 5. Run `bun run sync`. It writes `wrangler.jsonc`, `static/_headers` and `cms/config.yml` from the settings, pages and contracts. Commit them. Run it again after changing any of those.
 6. Replace `src/lib/sections/` with the client's Custom Design. Routing, content and SEO don't depend on it.
 7. Check with `bun run check` and `bun run test`, which builds first. `bun run dev` serves the site while you work.
@@ -44,17 +44,17 @@ defineCollection({
 - `metadata` says what every page needs: a title, a description, and optionally `body`, `image`, `imageAlt` and `published`. Only an article sets `published`.
 - `present` prepares what the views show. Rich text must go through `renderMarkdown`, which sanitizes it.
 
-To remove a collection, delete its registry entry, contract, views, folder, and its listing page's row and files, then sync. With none left, type the registry as `readonly CollectionDefinition[] = []` and the views as `{}`.
+To remove a collection, delete its registry entry, contract, views, folder, and its listing page's row and files, then sync. With none left, declare `collections: readonly CollectionDefinition[] = []` in the registry and set `collectionViews` to `{}`.
 
 **JavaScript:** pages ship without it. A design that needs it changes `csr` in `src/routes/+layout.ts` and, on purpose, the test that no built page runs JavaScript.
 
 ## Publish
 
-The site runs as one assets-only Cloudflare Worker, in the client's own account. Create the Worker first, named as in `wrangler.jsonc`, then set these in the GitHub repository:
+The site runs as an assets-only Cloudflare Worker in the client's own account, which must also hold the domain's DNS zone. Staging is a second Worker, at `staging.<domain>`; set `stagingHost` in the settings to use another host, whose zone must be in that account too. Create each Worker first, named as in `wrangler.jsonc`, then set these in the GitHub repository:
 
 | Setting | Kind | Value |
 | --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | secret | A token limited to that Worker |
+| `CLOUDFLARE_API_TOKEN` | secret | A token limited to the site's Worker, and its staging Worker if used |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | The client's account |
 | `DEPLOY_ENABLED` | variable | `true`, once publishing is authorized |
 | `STAGING_DEPLOY_ENABLED` | variable | `true`, to publish the `staging` branch to the staging Worker |

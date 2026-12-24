@@ -17,7 +17,7 @@ A Custom Design that renders Owner text another way, or another publishing setup
 2. Run `bun run sync` and push `cms/config.yml` to `main`. Login reads it from there.
 3. The Operator gives Login's GitHub App access to this one repository, then adds the Site and its Owner.
 
-Never commit a real person's address, or an installation ID, to a public repository.
+Never commit a person's private address or an installation ID to any repository, nor a Client's facts to this public template.
 
 ## Prove it
 
