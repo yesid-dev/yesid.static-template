@@ -17,132 +17,49 @@ export interface SeoBusinessFacts {
   readonly hours?: readonly SeoBusinessHours[];
 }
 
-export interface SeoLanguage {
-  readonly code: string;
-  readonly label: string;
-  readonly ogLocale?: string;
-  readonly shareImage?: string;
-}
-
-export interface SeoSiteSettings {
+export interface SeoSettings {
   readonly origin: string;
   readonly defaultLanguage: string;
-  readonly languages: readonly SeoLanguage[];
+  readonly languages: readonly {
+    readonly code: string;
+    readonly label: string;
+    readonly ogLocale?: string;
+    readonly shareImage?: string;
+  }[];
   readonly business: SeoBusinessFacts;
 }
 
-export interface SeoAlternate {
+/** One page in one language, as the site describes it. */
+export interface SeoPage {
   readonly language: string;
   readonly url: string;
-}
-
-export interface PageSeoInput {
-  readonly language: string;
-  readonly alternates: readonly SeoAlternate[];
-  /** Optional page-level image path or URL. Replaces the language share card. */
+  readonly title: string;
+  readonly description: string;
+  readonly body?: string;
+  /** Replaces the language's share card. */
   readonly image?: string;
-  /** Explicit pixel dimensions when the caller knows the image size (e.g. generated 1200x630 cards). */
-  readonly imageSize?: { readonly width: number; readonly height: number };
+  readonly imageAlt?: string;
+  /** Marks the page as an article. */
+  readonly published?: string;
+  readonly noindex: boolean;
+  readonly inFooter: boolean;
+  /** From the language's home page down to this one. */
+  readonly trail: readonly { readonly name: string; readonly url: string }[];
+  /** This page in every language it exists in, itself included. */
+  readonly alternates: readonly { readonly language: string; readonly url: string }[];
 }
 
-export interface PageSeo {
-  readonly xDefault?: string;
-  readonly ogLocale?: string;
-  readonly ogLocaleAlternates: readonly string[];
-  readonly image?: { readonly url: string; readonly width?: number; readonly height?: number };
-}
-
-export interface SeoBreadcrumb {
-  readonly name: string;
-  readonly url: string;
-}
-
-export interface SeoFaqItem {
-  readonly question: string;
-  readonly answer: string;
-}
-
-export interface SeoArticleInput {
+/** A page kept out of search, which has nothing to say beyond its own words. */
+export interface HiddenPage {
   readonly title: string;
   readonly description: string;
-  readonly url?: string;
-  readonly datePublished?: string;
-  readonly image?: string;
-  readonly language?: string;
-  readonly section?: string;
-  readonly authorName: string;
-  readonly personName?: string;
+  readonly noindex: true;
 }
 
-export interface SeoGraphInput {
-  readonly origin: string;
-  readonly canonical: string;
-  readonly language: string;
-  readonly languages: readonly string[];
+/** Everything a page's `<head>` says, ready to render. `jsonLd` is already safe inside a script tag. */
+export interface PageHead {
   readonly title: string;
-  readonly description: string;
-  readonly businessDescription?: string;
-  readonly imageUrl?: string;
-  readonly logoUrl?: string;
-  readonly business: SeoBusinessFacts;
-  readonly breadcrumbs: readonly SeoBreadcrumb[];
-  readonly faq?: readonly SeoFaqItem[];
-  readonly article?: {
-    readonly headline: string;
-    readonly description: string;
-    readonly datePublished: string;
-    readonly section?: string;
-    readonly image?: string;
-  };
-}
-
-export interface SitemapRow {
-  readonly id: string;
-  readonly language: string;
-  readonly url: string;
-  readonly noindex?: boolean;
-  readonly lastmod?: string;
-}
-
-export interface SitemapInput {
-  readonly rows: readonly SitemapRow[];
-  alternates(id: string): readonly SitemapRow[];
-}
-
-export interface LlmsPage {
-  readonly language: string;
-  readonly title: string;
-  readonly description: string;
-  readonly url: string;
-}
-
-export interface LlmsSection {
-  readonly heading: string;
-  readonly body: string;
-}
-
-export interface LlmsLanguageCorpus {
-  readonly code: string;
-  readonly label: string;
-  readonly sections: readonly LlmsSection[];
-}
-
-export interface LlmsOptions {
-  readonly summary?: string;
-  readonly fullTextUrl?: string;
-  readonly optionalPages?: readonly LlmsPage[];
-}
-
-export interface RobotsInput {
-  readonly origin: string;
-  readonly llmsUrl?: string;
-  readonly disallow?: readonly string[];
-}
-
-export interface WebManifestInput {
-  readonly name: string;
-  readonly shortName?: string;
-  readonly description: string;
-  readonly language: string;
-  readonly startUrl?: string;
+  readonly meta: readonly { readonly name?: string; readonly property?: string; readonly content: string }[];
+  readonly links: readonly { readonly rel: string; readonly hreflang?: string; readonly href: string }[];
+  readonly jsonLd?: string;
 }

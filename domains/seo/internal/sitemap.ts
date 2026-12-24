@@ -1,31 +1,21 @@
 import { escapeXml } from './escape.ts';
-import type { SeoSiteSettings, SitemapInput } from './types.ts';
+import type { SeoPage, SeoSettings } from './types.ts';
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 
-function formatLastmod(lastmod?: string): string {
-  if (!lastmod) return '';
-  const clean = lastmod.trim();
-  if (!ISO_DATE_RE.test(clean)) return '';
-  return `<lastmod>${escapeXml(clean)}</lastmod>`;
-}
-
-/** Generates a multilingual XML sitemap excluding noindex routes, with reciprocal hreflang and x-default. */
-export function sitemapXml(
-  map: SitemapInput,
-  settings: Pick<SeoSiteSettings, 'defaultLanguage'>,
-  options: { readonly defaultLastmod?: string } = {}
-): string {
-  const indexableRows = map.rows.filter((row) => !row.noindex);
-  const entries = indexableRows.map((row) => {
-    const alternates = map.alternates(row.id).filter((alt) => !alt.noindex);
-    const links = alternates.map(
-      (alt) => `<xhtml:link rel="alternate" hreflang="${escapeXml(alt.language)}" href="${escapeXml(alt.url)}"/>`
-    );
-    const fallback = alternates.find((alt) => alt.language === settings.defaultLanguage);
-    const xDefault = fallback ? `<xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(fallback.url)}"/>` : '';
-    const lastmod = formatLastmod(row.lastmod ?? options.defaultLastmod);
-    return `<url><loc>${escapeXml(row.url)}</loc>${lastmod}${links.join('')}${xDefault}</url>`;
+/** Every indexable page with its languages. A page without a date of its own states none, because a wrong one is worse. */
+export function sitemapXml(pages: readonly SeoPage[], { defaultLanguage }: SeoSettings): string {
+  const link = (language: string, url: string) => `<xhtml:link rel="alternate" hreflang="${escapeXml(language)}" href="${escapeXml(url)}"/>`;
+  const entries = pages.filter(({ noindex }) => !noindex).map(({ url, published, alternates }) => {
+    const date = published?.trim();
+    const fallback = alternates.find(({ language }) => language === defaultLanguage);
+    return [
+      `<url><loc>${escapeXml(url)}</loc>`,
+      date && ISO_DATE.test(date) ? `<lastmod>${date}</lastmod>` : '',
+      ...alternates.map((alternate) => link(alternate.language, alternate.url)),
+      fallback ? link('x-default', fallback.url) : '',
+      '</url>'
+    ].join('');
   });
   return (
     '<?xml version="1.0" encoding="UTF-8"?>' +

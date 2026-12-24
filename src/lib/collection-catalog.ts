@@ -95,11 +95,11 @@ export function createCatalog<const Definitions extends readonly CollectionDefin
     describe: (fixedText: (id: string, language: string) => PageText): readonly PageDescription[] => {
       const textOf = ({ id, language }: Row) => find(id, language)?.metadata ?? fixedText(id, language);
       return map.rows.map((row) => {
-        const { title, description, body, image, published } = textOf(row);
+        const { title, description, body, image, imageAlt, published } = textOf(row);
         const listing = definitions.find(({ name }) => name === find(row.id, row.language)?.collection)?.listing;
         const steps = [...new Set(['home', listing ?? row.id, row.id])].flatMap((id) => map.find(id, row.language) ?? []);
         return {
-          ...row, title, description, body, image, published,
+          ...row, title, description, body, image, imageAlt, published,
           trail: steps.map((step) => ({ name: textOf(step).title, url: step.url })),
           alternates: map.alternates(row.id)
         };

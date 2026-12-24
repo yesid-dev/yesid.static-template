@@ -23,7 +23,7 @@ The sample business is fake. `example.invalid` cannot be a production destinatio
 
 ## Repeatable collections
 
-Blog and Projects are examples registered in `src/lib/content/registry.ts`. A collection defines its name, CMS label, listing page, Content Contract, metadata mapping and presentation data. The shared pipeline discovers its files, validates content and shared fields, ties translations together, generates paths and supplies listings. It has no required date, photo, title or body field. The metadata mapping says what every page needs from whichever fields the collection owns: a title and a description, and optionally `body` (its full text for `llms-full.txt`), `image` (its link preview) and `published`. A `published` date makes the entry an article in search data and dates it in the sitemap; leave it out for any other kind of date, such as an event's day. The page, its head, the sitemap and both llms files read the one description the catalog builds from this.
+Blog and Projects are examples registered in `src/lib/content/registry.ts`. A collection defines its name, CMS label, listing page, Content Contract, metadata mapping and presentation data. The shared pipeline discovers its files, validates content and shared fields, ties translations together, generates paths and supplies listings. It has no required date, photo, title or body field. The metadata mapping says what every page needs from whichever fields the collection owns: a title and a description, and optionally `body` (its full text for `llms-full.txt`), `image` and `imageAlt` (its link preview) and `published`. A `published` date makes the entry an article in search data and dates it in the sitemap; leave it out for any other kind of date, such as an event's day. The page, its head, the sitemap and both llms files read the one description the catalog builds from this.
 
 ```ts
 const resources = defineCollection({
@@ -80,7 +80,7 @@ A single static `404.html` cannot select a language from an unknown request URL 
 - `content/collections.ts`: generic parsing and contract-derived shared-field checks.
 - `content/registry.ts`: collection definitions and typed presentation data.
 - `content/index.ts`: build-time discovery and validation.
-- `seo.ts` and `components/Seo.svelte`: escaped sitemap and head metadata; JSON-LD uses only stated Business Facts.
+- `domains/seo/`: `createSeo(settings, pages)` returns every page's head, the sitemap, `robots.txt`, both llms files and the manifest. It states only given Business Facts. `src/lib/seo.ts` holds this site's one instance and `components/Seo.svelte` renders a head.
 - `sections/`: replaceable Custom Design markup.
 - `.github/workflows/`: CI and the separately gated deployment job. Every action is pinned by SHA; checkout retains no credentials.
 

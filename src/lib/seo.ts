@@ -1,36 +1,5 @@
-export {
-  articleJsonLd,
-  buildJsonLdGraph,
-  buildWebManifest,
-  businessJsonLd,
-  escapeMarkdownLiteral,
-  escapeXml,
-  formatDocumentTitle,
-  llmsFullText,
-  llmsText,
-  pageSeo,
-  robotsTxt,
-  safeJson,
-  SHARE_CARD_SIZE,
-  sitemapXml,
-  type BusinessPage,
-  type LlmsLanguageCorpus,
-  type LlmsOptions,
-  type LlmsPage,
-  type LlmsSection,
-  type PageSeo,
-  type PageSeoInput,
-  type RobotsInput,
-  type SeoAlternate,
-  type SeoArticleInput,
-  type SeoBreadcrumb,
-  type SeoBusinessFacts,
-  type SeoBusinessHours,
-  type SeoFaqItem,
-  type SeoGraphInput,
-  type SeoLanguage,
-  type SeoSiteSettings,
-  type SitemapInput,
-  type SitemapRow,
-  type WebManifestInput
-} from '#domains/seo/index.ts';
+import { createSeo } from '#domains/seo/index.ts';
+import { site } from './config/site.ts';
+import { pages } from './content/index.ts';
+
+export const seo = createSeo(site, pages);

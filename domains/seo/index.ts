@@ -1,28 +1,22 @@
-export { escapeMarkdownLiteral, escapeXml, safeJson } from './internal/escape.ts';
-export { articleJsonLd, buildJsonLdGraph, businessJsonLd, type BusinessPage } from './internal/jsonld.ts';
-export { llmsFullText, llmsText } from './internal/llms.ts';
-export { buildWebManifest } from './internal/manifest.ts';
-export { formatDocumentTitle, pageSeo, SHARE_CARD_SIZE } from './internal/meta.ts';
-export { robotsTxt } from './internal/robots.ts';
-export { sitemapXml } from './internal/sitemap.ts';
-export type {
-  LlmsLanguageCorpus,
-  LlmsOptions,
-  LlmsPage,
-  LlmsSection,
-  PageSeo,
-  PageSeoInput,
-  RobotsInput,
-  SeoAlternate,
-  SeoArticleInput,
-  SeoBreadcrumb,
-  SeoBusinessFacts,
-  SeoBusinessHours,
-  SeoFaqItem,
-  SeoGraphInput,
-  SeoLanguage,
-  SeoSiteSettings,
-  SitemapInput,
-  SitemapRow,
-  WebManifestInput
-} from './internal/types.ts';
+import { pageHead } from './internal/head.ts';
+import { llmsFullText, llmsText } from './internal/llms.ts';
+import { webManifest } from './internal/manifest.ts';
+import { robotsTxt } from './internal/robots.ts';
+import { sitemapXml } from './internal/sitemap.ts';
+import type { HiddenPage, SeoPage, SeoSettings } from './internal/types.ts';
+
+export type { PageHead, SeoPage, SeoSettings } from './internal/types.ts';
+
+/** Everything a site tells search engines, link previews and AI readers, from its settings and its pages. */
+export function createSeo(settings: SeoSettings, pages: readonly SeoPage[]) {
+  const descriptionAt = (url: string | undefined) => pages.find((page) => page.url === url)?.description;
+  const summary = descriptionAt(new URL('/', settings.origin).href);
+  return {
+    head: (page: SeoPage | HiddenPage) => pageHead(page, settings, 'trail' in page ? descriptionAt(page.trail[0]?.url) : undefined),
+    sitemap: () => sitemapXml(pages, settings),
+    robots: () => robotsTxt(settings),
+    llms: () => llmsText(pages, settings, summary),
+    llmsFull: () => llmsFullText(pages, settings, summary),
+    manifest: () => webManifest(settings, summary)
+  };
+}

@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { catalog, content, pages, siteMap } from '#lib/content/index.ts';
 import { site } from '#lib/config/site.ts';
+import { seo } from '#lib/seo.ts';
 import type { PageServerLoad } from './$types';
 
 export const entries = () => pages.map(({ path, language }) => ({
@@ -15,10 +16,9 @@ export const load: PageServerLoad = ({ url }) => {
   const listing = catalog.listing(id, language);
   const links = (rows: typeof siteMap.rows) => rows.map(({ path }) => ({ path, title: pages.find((item) => item.path === path)!.title }));
   return {
-    page, menu, footer, listing,
+    page, head: seo.head(page), menu, footer, listing,
     entry: catalog.find(id, language),
     items: listing?.entries.map((entry) => ({ entry, path: siteMap.path(entry.id, language)! })) ?? [],
-    homeDescription: content[language].pages.home.description,
     navigation: links(siteMap.navigation(language)),
     footerLinks: links(siteMap.footerLinks(language))
   };

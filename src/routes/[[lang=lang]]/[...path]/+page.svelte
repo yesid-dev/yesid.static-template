@@ -6,18 +6,7 @@
   import Footer from '#lib/sections/Footer.svelte';
   let { data } = $props();
 </script>
-<Seo
-  title={data.page.title}
-  description={data.page.description}
-  homeDescription={data.homeDescription}
-  canonical={data.page.url}
-  language={data.page.language}
-  alternates={data.page.alternates}
-  image={data.page.image}
-  articleDate={data.page.published}
-  breadcrumbs={data.page.trail}
-  noindex={data.page.noindex}
-/>
+<Seo head={data.head} />
 <Header text={data.menu} navigation={data.navigation} alternates={data.page.alternates} />
 {#if data.entry}
   {@const Detail = collectionViews[data.entry.collection].detail}

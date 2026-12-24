@@ -3,7 +3,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import { parse as parseHtml } from 'parse5';
 import { parse } from 'svelte/compiler';
 import { assertPublishable, cfAnalyticsToken, loginUrl, site, workerName } from '../src/lib/config/site.ts';
-import { escapeXml } from '../src/lib/seo.ts';
 import { fixedPages } from '../src/lib/site-map.ts';
 import { read, sampleCatalog } from './helpers.ts';
 const map = sampleCatalog().map;
@@ -139,7 +138,7 @@ test('every link written in the site\'s own code leads to a built page', () => {
 test('build includes only real page URLs in its sitemap', () => {
   const xml = read('build/sitemap.xml');
   expect([...xml.matchAll(/<loc>/g)]).toHaveLength(map.rows.length);
-  for (const row of map.rows) expect(xml).toContain(`<loc>${escapeXml(row.url)}</loc>`);
+  for (const row of map.rows) expect(xml).toContain(`<loc>${row.url}</loc>`);
   // Only the routes themselves: an Owner's post can be titled "404 erreurs".
   expect(xml).not.toContain(`<loc>${site.origin}/admin/</loc>`);
   expect(xml).not.toContain(`<loc>${site.origin}/404/</loc>`);
