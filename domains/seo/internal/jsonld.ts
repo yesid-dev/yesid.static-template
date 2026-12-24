@@ -29,7 +29,9 @@ function business(facts: SeoBusinessFacts, id: string, url: string, description:
 export function jsonLdGraph(
   page: SeoPage,
   settings: SeoSettings,
-  { title, image, businessDescription }: { readonly title: string; readonly image?: string; readonly businessDescription?: string }
+  { title, image, published, businessDescription }: {
+    readonly title: string; readonly image?: string; readonly published?: string; readonly businessDescription?: string;
+  }
 ) {
   const root = new URL('/', settings.origin).href;
   const businessId = `${root}#business`;
@@ -68,13 +70,13 @@ export function jsonLdGraph(
       itemListElement: page.trail.map(({ name, url }, index) => ({ '@type': 'ListItem', position: index + 1, name, item: url }))
     }
   ];
-  if (page.published) {
+  if (published) {
     graph.push({
       '@type': 'BlogPosting',
       '@id': `${page.url}#article`,
       headline: page.title,
       description: page.description,
-      datePublished: page.published,
+      datePublished: published,
       inLanguage: page.language,
       ...(image ? { image } : {}),
       author: { '@id': practitioner ? practitionerId : businessId },

@@ -60,6 +60,11 @@ test('the language share card has its size stated, and a page picture with its o
   expect(cover.all('og:image:width')).toEqual([]);
   expect([...cover.all('og:image:alt'), ...cover.all('twitter:image:alt')]).toEqual(['Une table au soleil', 'Une table au soleil']);
   expect(headOf({ ...post, image: '/images/uploads/cover.webp' }).all('og:image:alt')).toEqual(['Une note']);
+  // Whatever an Owner saves as a photo, the build goes on and a link preview only ever names a web address.
+  for (const image of ['http://[', 'javascript:alert(1)', 'data:text/html,x', '   ']) {
+    expect(headOf({ ...post, image }).all('og:image')).toEqual([`${origin}/images/share-fr.jpg`]);
+    expect(JSON.stringify(headOf({ ...post, image }).graph)).not.toMatch(/javascript:|data:/);
+  }
   const none = headOf(english);
   expect(none.all('og:image')).toEqual([]);
   expect(none.all('twitter:card')).toEqual(['summary']);
@@ -73,6 +78,7 @@ test('only a page with a published date is an article', () => {
   expect(headOf(post).all('article:published_time')).toEqual(['2026-11-06']);
   expect(headOf(post).graph.find((node) => node['@type'] === 'BlogPosting')).toMatchObject({ headline: 'Note', datePublished: '2026-11-06' });
   expect(headOf(page()).all('og:type')).toEqual(['website']);
+  expect(headOf({ ...post, published: 'bientôt' }).all('og:type')).toEqual(['website']);
   expect(headOf(page()).graph.some((node) => node['@type'] === 'BlogPosting')).toBe(false);
 });
 test('structured data states only the facts it was given', () => {
@@ -134,11 +140,17 @@ test('llms.txt lists pages by title and description, under each language, and st
   expect(text).not.toContain('Gérer');
   expect(text).toContain('- Email: hello@example.test');
 });
-test('llms-full.txt carries full texts, with their own headings below the page title', () => {
-  const full = seoFor({ business: { name: 'Client', phone: '+1' } }, [{ ...post, body: '# Un\n\n## Deux\n\n```sh\n# commentaire\n```\n\n#hashtag' }]).llmsFull();
-  expect(full).toContain('## Verified facts\n- Phone: +1');
-  // A comment in a code sample is no heading.
-  expect(full).toContain('### Note\n\nUne note\n\n#### Un\n\n#### Deux\n\n```sh\n# commentaire\n```\n\n#hashtag');
+test('llms-full.txt carries full texts, and nothing in one reads as another page', () => {
+  const full = (body: string) => seoFor({ business: { name: 'Client', phone: '+1' } }, [{ ...post, body }]).llmsFull();
+  const textOf = (body: string) => full(body).split('### Note\n\nUne note\n\n')[1];
+  const end = `\n\nURL: ${post.url}\n`;
+  expect(full('Texte')).toContain('## Verified facts\n- Phone: +1');
+  expect(textOf('# Un\n\n## Deux\n\nTrois\n---\n\n#hashtag')).toBe(`#### Un\n\n#### Deux\n\n#### Trois\n\n#hashtag${end}`);
+  // Code stays as written, whatever its fence, and an open one is closed before the next page.
+  for (const code of ['```sh\n# commentaire\n```', '````md\n```\n# dedans\n```\n````', '```\n~~~\n```', '```echo``` en ligne']) {
+    expect(textOf(`${code}\n\n# Après`)).toBe(`${code}\n\n#### Après${end}`);
+  }
+  expect(textOf('~~~\n# ouvert')).toBe(`~~~\n# ouvert\n~~~${end}`);
 });
 test('opening days never claim a closed day', () => {
   const hoursLine = (days: string[]) => seoFor({ business: { name: 'Client', hours: [{ days, opens: '09:00', closes: '17:00' }] } }).llms()
@@ -172,11 +184,9 @@ test('every configured icon and share card is a real file', () => {
 test('built discovery endpoints include llms-full.txt, manifest.webmanifest, and @graph JSON-LD', () => {
   expect(read('build/llms.txt')).toContain(`${site.origin}/llms-full.txt`);
   expect(read('build/llms-full.txt')).toContain(site.business.name);
-  // Every page's own words, line by line. Headings move down a level or more, so they are left out here.
+  // Each page is there by its address: what an Owner wrote must never decide this test.
   const full = read('build/llms-full.txt');
-  for (const { metadata } of sampleCatalog().entries) {
-    for (const text of (metadata.body ?? '').split('\n').filter((row) => !/^ {0,3}#/.test(row))) expect(full).toContain(text);
-  }
+  for (const { url } of map.rows) expect(full).toContain(`\nURL: ${url}\n`);
   expect(read('build/robots.txt')).toContain(`# LLMs: ${site.origin}/llms.txt`);
   const home = JSON.parse(read(`src/lib/content/home.${site.defaultLanguage}.json`));
   expect(JSON.parse(read('build/manifest.webmanifest'))).toMatchObject({ name: site.business.name, description: home.description });

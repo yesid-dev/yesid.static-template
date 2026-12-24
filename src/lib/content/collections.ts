@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { contractFields, type CmsField, type ContentFolder } from '@yesid/content-contract';
+import { readContent } from './read.ts';
 
 /** What any page says about itself, whichever fields its contract uses. */
 export interface PageText {
@@ -112,7 +113,7 @@ export function defineCollection<const Name extends string, Contract extends z.Z
     parse(file, source, languages) {
       const document = readDocument(file, source, languages);
       const body = (document.body || 'body' in input.contract.shape) ? { body: document.body } : {};
-      const data = input.contract.parse({ ...document.front, ...body });
+      const data = readContent(input.contract, { ...document.front, ...body });
       const metadata = input.metadata(data);
       if (!metadata.title.trim() || !metadata.description.trim()) throw new Error(`Missing page metadata: ${file}`);
       return {

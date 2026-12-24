@@ -1,18 +1,9 @@
 import { Marked } from 'marked';
 import sanitize from 'sanitize-html';
+import { readable } from './read.ts';
 
 const markdown = new Marked({ renderer: { html: () => '' } });
 
-/** The build follows every link, and stops on one it can't read. */
-function readable(url: string): boolean {
-  try {
-    const { pathname, hash } = new URL(url, 'https://site.invalid');
-    // The results are used on purpose: the production bundler removes these calls if they aren't, and nothing throws.
-    return decodeURI(pathname).length + decodeURIComponent(hash).length > 0;
-  } catch {
-    return false;
-  }
-}
 /** A link an Owner types can be malformed. It keeps its text and loses the address. */
 const dropUnreadable = (attribute: string): sanitize.Transformer => (tagName, attribs) => ({
   tagName,

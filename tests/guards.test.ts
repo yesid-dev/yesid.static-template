@@ -235,10 +235,10 @@ test('a link or photo missing from Owner content warns, and any other build fail
     console.warn = warn;
   }
   expect(() => handleMissingFile({ status: 500, message: 'broken' })).toThrow('broken');
-  expect(prerenderPolicy).toEqual({ handleHttpError: handleMissingFile, handleMissingId: 'warn' });
+  expect(prerenderPolicy).toEqual({ handleHttpError: handleMissingFile, handleMissingId: 'warn', handleInvalidUrl: 'warn' });
   const config = read('vite.config.ts').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   expect(config).toContain('...prerenderPolicy');
-  expect(config).not.toMatch(/handleHttpError|handleMissingId/);
+  expect(config).not.toMatch(/handleHttpError|handleMissingId|handleInvalidUrl/);
 });
 
 test('the built site carries its security headers and preview noindex rule', () => {
