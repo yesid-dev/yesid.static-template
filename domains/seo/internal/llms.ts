@@ -7,6 +7,15 @@ import type {
   SeoSiteSettings
 } from './types.ts';
 
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** A range only for three or more days in a row. Anything else is listed, so no closed day reads as open. */
+function openDays(days: readonly string[]): string {
+  const first = WEEK.indexOf(days[0]);
+  const inARow = first >= 0 && days.every((day, index) => day === WEEK[first + index]);
+  return inARow && days.length > 2 ? `${days[0]} to ${days[days.length - 1]}` : days.join(', ');
+}
+
 function factLines(facts: SeoBusinessFacts): string[] {
   const lines: string[] = [];
   if (facts.practitionerName) lines.push(`- Practitioner: ${escapeMarkdownLiteral(facts.practitionerName)}`);
@@ -15,7 +24,7 @@ function factLines(facts: SeoBusinessFacts): string[] {
   if (facts.serviceArea) lines.push(`- Service area: ${escapeMarkdownLiteral(facts.serviceArea)}`);
   if (facts.hours?.length) {
     const formatted = facts.hours
-      .map((slot) => `${slot.days[0]} to ${slot.days[slot.days.length - 1]}, ${slot.opens} to ${slot.closes}`)
+      .map((slot) => `${openDays(slot.days)}, ${slot.opens} to ${slot.closes}`)
       .join('; ');
     lines.push(`- Hours: ${escapeMarkdownLiteral(formatted)}`);
   }

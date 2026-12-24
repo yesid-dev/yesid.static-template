@@ -171,6 +171,19 @@ test('collection identities stay separate', () => {
   expect(new Set(entries.map(({ id }) => id)).size).toBe(2);
 });
 
+test('an entry is reached through its collection\'s listing page, whatever the collection is called', () => {
+  const pages = [
+    { id: 'home', kind: 'fixed' as const, slugs: { fr: '', en: '', es: '' } },
+    { id: 'library', kind: 'fixed' as const, slugs: { fr: 'guides', en: 'library', es: 'recursos' } }
+  ];
+  const trail = (listing: string, id: string) =>
+    createCatalog(settings, pages, [{ ...resources, listing }], { './resources/manual.fr.md': source('Guide') }).trail(id, 'fr').map((row) => row.id);
+  expect(trail('library', 'resources:manual')).toEqual(['home', 'library', 'resources:manual']);
+  expect(trail('home', 'resources:manual')).toEqual(['home', 'resources:manual']);
+  expect(trail('library', 'library')).toEqual(['home', 'library']);
+  expect(trail('library', 'home')).toEqual(['home']);
+});
+
 test('a collection can list its entries on each language home', () => {
   const definition = { ...resources, listing: 'home' };
   const pages = [{ id: 'home', kind: 'fixed' as const, slugs: { fr: '', en: '', es: '' } }];

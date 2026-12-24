@@ -17,21 +17,8 @@ export const load: PageServerLoad = ({ url }) => {
   const page = entry ? { ...entry.metadata, body: undefined } : localized.pages[row.id as FixedPageId];
   const titled = (rows: typeof siteMap.rows) => rows.map((item) => ({ ...item, title: localized.pages[item.id as FixedPageId].title }));
   const items = listing?.entries.map((item) => ({ entry: item, path: siteMap.path(item.id, item.language)! })) ?? [];
-  const homeRow = siteMap.find('home', row.language);
-  const breadcrumbs: { readonly name: string; readonly url: string }[] = [];
-  if (homeRow) {
-    breadcrumbs.push({ name: localized.pages.home.title, url: homeRow.url });
-  }
-  if (entry) {
-    const listingId = entry.collection === 'posts' ? 'blog' : entry.collection;
-    const listingRow = siteMap.find(listingId, row.language);
-    if (listingRow && listingId in localized.pages) {
-      breadcrumbs.push({ name: localized.pages[listingId as FixedPageId].title, url: listingRow.url });
-    }
-    breadcrumbs.push({ name: page.title, url: row.url });
-  } else if (row.id !== 'home') {
-    breadcrumbs.push({ name: page.title, url: row.url });
-  }
+  const breadcrumbs = catalog.trail(row.id, row.language).map(({ id, url }) =>
+    ({ name: id === row.id ? page.title : localized.pages[id as FixedPageId].title, url }));
   return { row, page, homeDescription: localized.pages.home.description, entry, listing, items, breadcrumbs, menu: localized.menu, footer: localized.footer,
     alternates: siteMap.alternates(row.id),
     navigation: titled(siteMap.navigation(row.language)), footerLinks: titled(siteMap.footerLinks(row.language)) };

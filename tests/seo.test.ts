@@ -52,6 +52,7 @@ test('structured data states only the facts it was given', () => {
   expect(data['@type']).toBe('Plumber');
   expect(data['@id']).toBe('https://client.example.test/#business');
   expect(data.openingHoursSpecification).toEqual([{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday'], opens: '09:00', closes: '17:00' }]);
+  expect(businessJsonLd({ name: 'Client', practitionerName: 'Jane Doe' })).not.toHaveProperty('founder');
   expect(businessJsonLd({ name: 'Client' })).toEqual({ '@context': 'https://schema.org', '@type': 'Organization', name: 'Client' });
 });
 test('the sitemap names x-default on every translated page', () => {
@@ -64,6 +65,13 @@ test('llms.txt lists pages by title and description, under each language, and st
   expect(text).toContain('- [À \\[propos\\]](https://client.example.test/a-propos/): Une ligne \\<b\\>');
   expect(text).not.toContain('## English');
   expect(text).toContain('- Email: hello@example.test');
+});
+test('opening days never claim a closed day', () => {
+  const hoursLine = (days: string[]) => llmsText({ ...settings, business: { name: 'Client', hours: [{ days, opens: '09:00', closes: '17:00' }] } }, [])
+    .split('\n').find((line) => line.startsWith('- Hours'));
+  expect(hoursLine(['Monday', 'Tuesday', 'Wednesday'])).toBe('- Hours: Monday to Wednesday, 09:00 to 17:00');
+  expect(hoursLine(['Monday', 'Wednesday', 'Friday'])).toBe('- Hours: Monday, Wednesday, Friday, 09:00 to 17:00');
+  expect(hoursLine(['Saturday'])).toBe('- Hours: Saturday, 09:00 to 17:00');
 });
 test('generated pages carry the social metadata, and crawlers may read the noindex on the admin page', () => {
   for (const { code, ogLocale } of site.languages) {
@@ -95,6 +103,7 @@ test('document title deduplicates brand, @graph closes all @id references, and s
     languages: ['fr', 'en'],
     title: 'Note | Client',
     description: 'Summary',
+    imageUrl: 'https://client.example.test/images/uploads/cover.webp',
     business: { name: 'Client', practitionerName: 'Jane Doe', email: 'bonjour@client.example.test' },
     breadcrumbs: [
       { name: 'Home', url: 'https://client.example.test/' },
@@ -111,6 +120,11 @@ test('document title deduplicates brand, @graph closes all @id references, and s
   expect(ids.has('https://client.example.test/blog/note/#breadcrumb')).toBe(true);
   expect(ids.has('https://client.example.test/blog/note/#faq')).toBe(true);
   expect(ids.has('https://client.example.test/blog/note/#article')).toBe(true);
+
+  // A page's own picture belongs to the page and its article, never to the business.
+  const business = graph['@graph'].find((node) => node['@id'] === 'https://client.example.test/#business');
+  expect(business).not.toHaveProperty('image');
+  expect(business).not.toHaveProperty('founder');
 
   const mapWithNoindex = createSiteMap(settings, [
     ...fixedPages,
@@ -136,7 +150,10 @@ test('built discovery endpoints include llms-full.txt, manifest.webmanifest, and
   expect(read('build/llms.txt')).toContain(`${site.origin}/llms-full.txt`);
   expect(read('build/llms-full.txt')).toContain(site.business.name);
   expect(read('build/robots.txt')).toContain(`# LLMs: ${site.origin}/llms.txt`);
-  expect(JSON.parse(read('build/manifest.webmanifest')).name).toBe(site.business.name);
+  const home = JSON.parse(read(`src/lib/content/home.${site.defaultLanguage}.json`));
+  expect(JSON.parse(read('build/manifest.webmanifest'))).toMatchObject({ name: site.business.name, description: home.description });
+  // A committed copy would go out of date with an Owner's next save, and block it.
+  expect(existsSync('static/manifest.webmanifest')).toBe(false);
   const homeHtml = read('build/index.html');
   expect(homeHtml).toContain('"@graph"');
   expect(homeHtml).toContain('rel="manifest" href="/manifest.webmanifest"');

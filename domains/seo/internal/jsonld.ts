@@ -16,13 +16,11 @@ const openingHours = (hours: readonly SeoBusinessHours[]) =>
 export interface BusinessPage {
   readonly url?: string;
   readonly description?: string;
-  readonly image?: string;
   readonly logo?: string;
-  readonly founderId?: string;
 }
 
 /** Facts-only business entity. Never fabricates address, aggregateRating, or priceRange. */
-export function businessJsonLd(facts: SeoBusinessFacts, { url, description, image, logo, founderId }: BusinessPage = {}) {
+export function businessJsonLd(facts: SeoBusinessFacts, { url, description, logo }: BusinessPage = {}) {
   const sameAs = [facts.instagramUrl, facts.facebookUrl].filter((value): value is string => Boolean(value));
   return {
     '@context': 'https://schema.org',
@@ -30,15 +28,13 @@ export function businessJsonLd(facts: SeoBusinessFacts, { url, description, imag
     name: facts.name,
     ...(url ? { '@id': `${url}#business`, url } : {}),
     ...(description ? { description } : {}),
-    ...(image ? { image } : {}),
     ...(logo ? { logo } : {}),
     ...(facts.phone ? { telephone: facts.phone } : {}),
     ...(facts.email ? { email: facts.email } : {}),
     ...(facts.serviceArea ? { areaServed: facts.serviceArea } : {}),
     ...(facts.googleProfileUrl ? { hasMap: facts.googleProfileUrl } : {}),
     ...(sameAs.length ? { sameAs } : {}),
-    ...(facts.hours?.length ? { openingHoursSpecification: openingHours(facts.hours) } : {}),
-    ...(founderId ? { founder: { '@id': founderId } } : {})
+    ...(facts.hours?.length ? { openingHoursSpecification: openingHours(facts.hours) } : {})
   };
 }
 
@@ -73,9 +69,7 @@ export function buildJsonLdGraph(input: SeoGraphInput) {
   const { '@context': _ignored, ...businessNode } = businessJsonLd(input.business, {
     url: rootUrl,
     description: input.businessDescription ?? input.description,
-    image: input.imageUrl,
-    logo: input.logoUrl,
-    founderId: practitionerId
+    logo: input.logoUrl
   });
 
   const graph: Record<string, unknown>[] = [businessNode];

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { appleTouchIconPng, faviconIco } from '../scripts/build-icons.ts';
 import { read } from './helpers.ts';
 
@@ -57,6 +57,18 @@ test('GET /favicon.ico on the built site returns 200 with 16, 32 and 48 pixel im
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toMatch(/icon/);
   expect(icoImages(Buffer.from(await response.arrayBuffer()))).toEqual(sizedAsListed);
+});
+
+test('each address is served with one cache rule, never two joined together', async () => {
+  const asset = (readdirSync('build/_app/immutable', { recursive: true }) as string[]).find((file) => file.endsWith('.js'))!.replaceAll('\\', '/');
+  const day = 'public, max-age=86400, stale-while-revalidate=604800';
+  const expected = {
+    '/': 'public, max-age=0, must-revalidate',
+    [`/_app/immutable/${asset}`]: 'public, max-age=31536000, immutable',
+    '/favicon.ico': day, '/favicon.svg': day, '/apple-touch-icon.png': day, '/manifest.webmanifest': day
+  };
+  const served = await Promise.all(Object.keys(expected).map(async (path) => [path, (await fetch(`${origin}${path}`)).headers.get('cache-control')]));
+  expect(Object.fromEntries(served)).toEqual(expected);
 });
 
 test('pages point to the icon files alongside the root favicon.ico', () => {
