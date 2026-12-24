@@ -107,7 +107,6 @@ export interface SitemapRow {
 export interface SitemapInput {
   readonly rows: readonly SitemapRow[];
   alternates(id: string): readonly SitemapRow[];
-  find(id: string, language: string): SitemapRow | undefined;
 }
 
 export interface LlmsPage {

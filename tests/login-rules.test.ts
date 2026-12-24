@@ -38,7 +38,7 @@ test('an upload the editor renames and converts can be saved', () => {
   expect(canSave('static/images/uploads/Mon Été Photo.JPG')).toBe(false);
   expect(canSave('static/images/uploads/logo.svg')).toBe(false);
 });
-test.if(collections.some(({ name }) => name === 'posts'))('a post saved by the editor in one language, with no photo or description, builds', () => {
+test.if(collections.map(({ name }): string => name).includes('posts'))('a post saved by the editor in one language, with no photo or description, builds', () => {
   // The exact shape Sveltia CMS 0.261.0 wrote in a real editor run: unquoted date, empty optional fields.
   const saved = "---\ntitle: Été à Montréal\ndescription: Résumé\ndate: 2026-11-07\nphoto: ''\nphotoAlt: ''\n---\n\nCorps\n";
   const [post] = loadCollections(collections, { [`./posts/ete-a-montreal.${site.defaultLanguage}.md`]: saved }, languages);

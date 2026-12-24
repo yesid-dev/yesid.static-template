@@ -14,7 +14,7 @@ function formatLastmod(lastmod?: string): string {
 export function sitemapXml(
   map: SitemapInput,
   settings: Pick<SeoSiteSettings, 'defaultLanguage'>,
-  options: { readonly lastmodById?: Readonly<Record<string, string>>; readonly defaultLastmod?: string } = {}
+  options: { readonly defaultLastmod?: string } = {}
 ): string {
   const indexableRows = map.rows.filter((row) => !row.noindex);
   const entries = indexableRows.map((row) => {
@@ -24,7 +24,7 @@ export function sitemapXml(
     );
     const fallback = alternates.find((alt) => alt.language === settings.defaultLanguage);
     const xDefault = fallback ? `<xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(fallback.url)}"/>` : '';
-    const lastmod = formatLastmod(row.lastmod ?? options.lastmodById?.[row.id] ?? options.defaultLastmod);
+    const lastmod = formatLastmod(row.lastmod ?? options.defaultLastmod);
     return `<url><loc>${escapeXml(row.url)}</loc>${lastmod}${links.join('')}${xDefault}</url>`;
   });
   return (

@@ -138,6 +138,9 @@ test('document title deduplicates brand, @graph closes all @id references, and s
   const full = llmsFullText(settings, [{ code: 'fr', label: 'Français', sections: [{ heading: 'Accueil', body: 'Bienvenue' }] }]);
   expect(full).toContain('## Verified facts');
   expect(full).toContain('### Accueil');
+  // A post's own headings sit below its title, and a comment in a code sample is left alone.
+  const nested = llmsFullText(settings, [{ code: 'fr', label: 'Français', sections: [{ heading: 'Note', body: '# Un\n\n## Deux\n\n```sh\n# commentaire\n```\n\n#hashtag' }] }]);
+  expect(nested).toContain('### Note\n\n#### Un\n\n#### Deux\n\n```sh\n# commentaire\n```\n\n#hashtag');
 
   const robots = robotsTxt({ origin: 'https://client.example.test', llmsUrl: 'https://client.example.test/llms.txt' });
   expect(robots).toContain('Sitemap: https://client.example.test/sitemap.xml');
@@ -149,6 +152,11 @@ test('document title deduplicates brand, @graph closes all @id references, and s
 test('built discovery endpoints include llms-full.txt, manifest.webmanifest, and @graph JSON-LD', () => {
   expect(read('build/llms.txt')).toContain(`${site.origin}/llms-full.txt`);
   expect(read('build/llms-full.txt')).toContain(site.business.name);
+  // Every page's own words, line by line. Headings move down a level or more, so they are left out here.
+  const full = read('build/llms-full.txt');
+  for (const { metadata } of sampleCatalog().entries) {
+    for (const text of (metadata.body ?? '').split('\n').filter((row) => !/^ {0,3}#/.test(row))) expect(full).toContain(text);
+  }
   expect(read('build/robots.txt')).toContain(`# LLMs: ${site.origin}/llms.txt`);
   const home = JSON.parse(read(`src/lib/content/home.${site.defaultLanguage}.json`));
   expect(JSON.parse(read('build/manifest.webmanifest'))).toMatchObject({ name: site.business.name, description: home.description });

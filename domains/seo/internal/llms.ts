@@ -66,6 +66,16 @@ export function llmsText(settings: SeoSiteSettings, pages: readonly LlmsPage[], 
   return blocks.join('\n\n') + '\n';
 }
 
+/** Moves a page's own headings below its `###` title, so they never read as another page or language. */
+function nestHeadings(markdown: string): string {
+  let inCode = false;
+  return markdown.split('\n').map((line) => {
+    if (/^ {0,3}(?:```|~~~)/.test(line)) inCode = !inCode;
+    return inCode ? line : line.replace(/^( {0,3})(#{1,6})(?=\s)/, (_, indent: string, marks: string) =>
+      indent + '#'.repeat(Math.min(6, Math.max(4, marks.length + 2))));
+  }).join('\n');
+}
+
 /** Generates complete structured Markdown reference (llms-full.txt) across all languages. */
 export function llmsFullText(
   settings: SeoSiteSettings,
@@ -84,7 +94,7 @@ export function llmsFullText(
 
   for (const lang of corpus) {
     if (!lang.sections.length) continue;
-    const sectionBlocks = lang.sections.map(({ heading, body }) => `### ${escapeMarkdownLiteral(heading)}\n\n${body.trim()}`);
+    const sectionBlocks = lang.sections.map(({ heading, body }) => `### ${escapeMarkdownLiteral(heading)}\n\n${nestHeadings(body.trim())}`);
     blocks.push([`## ${escapeMarkdownLiteral(lang.label)}`, ...sectionBlocks].join('\n\n'));
   }
 
