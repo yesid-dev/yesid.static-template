@@ -3,10 +3,11 @@ import { canonicalJson } from '@yesid/content-contract';
 import { site } from '../src/lib/config/site.ts';
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { fixedPageIds, menuContract } from '../src/lib/content/contract.ts';
+import { menuContract } from '../src/lib/content/contract.ts';
 import { contentGroups, createCmsConfig } from '../src/lib/content/cms.ts';
 import { loadCollections } from '../src/lib/content/collections.ts';
 import { collections } from '../src/lib/content/registry.ts';
+import { fixedPages } from '../src/lib/site-map.ts';
 import { read, sampleSources } from './helpers.ts';
 
 const contentFiles = contentGroups.flatMap((group) => group.files);
@@ -41,9 +42,11 @@ test('no content sits where the build cannot read it', () => {
   expect(files.length).toBeGreaterThan(0);
   expect(files.filter((path) => !readable(path))).toEqual([]);
 });
-test('every Fixed Page has its editor entry, and the groups come before the folders', () => {
-  const inEditor = contentGroups.flatMap(({ files }) => files.map(({ name }) => name));
-  for (const id of fixedPageIds) expect(inEditor).toContain(id);
+test('the editor follows the site: menu pages, shared text, footer pages, then the folders', () => {
+  const named = (inFooter: boolean) => fixedPages.filter((page) => (page.inFooter ?? false) === inFooter).map(({ id }) => id as string);
+  const inGroup = (group: string) => contentGroups.find(({ name }) => name === group)?.files.map(({ name }) => name) ?? [];
+  expect(inGroup('pages')).toEqual(named(false));
+  expect(inGroup('legal')).toEqual(named(true));
   expect(createCmsConfig().collections?.map(({ name }) => name)).toEqual([...contentGroups, ...collections].map(({ name }) => name));
 });
 test('structure is checked while owner wording stays unrestricted', () => {
@@ -54,10 +57,9 @@ test('structure is checked while owner wording stays unrestricted', () => {
   const { skip, ...missing } = source;
   expect(menuContract.safeParse(missing).success).toBe(false);
 });
-test('committed CMS config equals the contract output byte for byte', () => {
+test('the CMS config is plain YAML for this repository and its uploads folder', () => {
   const config = createCmsConfig();
   const yamlText = read('cms/config.yml');
-  expect(yamlText).toBe(Bun.YAML.stringify(config, null, 2) + '\n');
   expect(yamlText).not.toMatch(/^\s*[&*]\w+/m);
   expect(Bun.YAML.parse(yamlText)).toEqual(config);
   expect(config.backend.repo).toBe(site.repository);

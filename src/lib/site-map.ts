@@ -1,5 +1,4 @@
 import { site, type SiteSettings } from './config/site.ts';
-import type { FixedPageId } from './content/contract.ts';
 
 export interface PageDefinition {
   readonly id: string;
@@ -10,15 +9,29 @@ export interface PageDefinition {
   /** Utility routes excluded from sitemap, llms.txt, canonical tags, and JSON-LD. */
   readonly noindex?: boolean;
 }
-export const fixedPages: readonly (PageDefinition & { id: FixedPageId })[] = [
-  { id: 'home', kind: 'fixed', slugs: { fr: '', en: '', es: '' } },
-  { id: 'about', kind: 'fixed', slugs: { fr: 'a-propos', en: 'about', es: 'acerca-de' } },
-  { id: 'projects', kind: 'fixed', slugs: { fr: 'projets', en: 'projects', es: 'proyectos' } },
-  { id: 'blog', kind: 'fixed', slugs: { fr: 'blog', en: 'blog', es: 'blog' } },
-  { id: 'privacy', kind: 'fixed', inFooter: true, slugs: { fr: 'confidentialite', en: 'privacy', es: 'privacidad' } },
-  { id: 'terms', kind: 'fixed', inFooter: true, slugs: { fr: 'conditions', en: 'terms', es: 'terminos' } }
-];
-export function createSiteMap(settings: SiteSettings, definitions: readonly PageDefinition[]) {
+export interface FixedPage extends PageDefinition {
+  readonly kind: 'fixed';
+  /** Its name in the editor, where pages follow this order and footer pages have a group of their own. */
+  readonly label: string;
+}
+/** The whole list: routes, navigation, editor entries and the `<id>.<language>.json` files all follow it. */
+const definitions = [
+  { id: 'home', kind: 'fixed', label: 'Accueil', slugs: { fr: '', en: '', es: '' } },
+  { id: 'about', kind: 'fixed', label: 'À propos', slugs: { fr: 'a-propos', en: 'about', es: 'acerca-de' } },
+  { id: 'projects', kind: 'fixed', label: 'Page des projets', slugs: { fr: 'projets', en: 'projects', es: 'proyectos' } },
+  { id: 'blog', kind: 'fixed', label: 'Page du blog', slugs: { fr: 'blog', en: 'blog', es: 'blog' } },
+  { id: 'privacy', kind: 'fixed', label: 'Confidentialité', inFooter: true, slugs: { fr: 'confidentialite', en: 'privacy', es: 'privacidad' } },
+  { id: 'terms', kind: 'fixed', label: 'Conditions d’utilisation', inFooter: true, slugs: { fr: 'conditions', en: 'terms', es: 'terminos' } }
+] as const satisfies readonly FixedPage[];
+export type FixedPageId = (typeof definitions)[number]['id'];
+export const fixedPages: readonly (FixedPage & { readonly id: FixedPageId })[] = definitions;
+
+export const languageFromPath = (path: string) =>
+  site.languages.find(({ code }) => code === path.split('/')[1])?.code ?? site.defaultLanguage;
+
+/** What addresses are made from. */
+export type AddressSettings = Pick<SiteSettings, 'languages' | 'defaultLanguage'> & { readonly origin: string };
+export function createSiteMap(settings: AddressSettings, definitions: readonly PageDefinition[]) {
   const languages = settings.languages.map(({ code }) => code);
   if (!languages.includes(settings.defaultLanguage) || new Set(languages).size !== languages.length) {
     throw new Error('Languages must be unique and include the default');
@@ -54,4 +67,3 @@ export function createSiteMap(settings: SiteSettings, definitions: readonly Page
   };
 }
 export type SiteMap = ReturnType<typeof createSiteMap>;
-export const baseSiteMap = createSiteMap(site, fixedPages);

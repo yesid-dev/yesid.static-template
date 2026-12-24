@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { date, group, line, list, paragraph } from '@yesid/content-contract';
 import { createCatalog } from '../src/lib/collection-catalog.ts';
-import { site, type SiteSettings } from '../src/lib/config/site.ts';
 import { defineCollection, loadCollections, type CollectionDefinition } from '../src/lib/content/collections.ts';
+import type { AddressSettings } from '../src/lib/site-map.ts';
 
-const settings: SiteSettings = {
-  ...site,
+const settings: AddressSettings = {
+  origin: 'https://client.example.test',
   defaultLanguage: 'fr',
   languages: [{ code: 'fr', label: 'Français' }, { code: 'en', label: 'English' }, { code: 'es', label: 'Español' }]
 };

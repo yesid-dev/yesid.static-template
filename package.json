@@ -19,9 +19,8 @@
     "check": "node node_modules/@sveltejs/kit/svelte-kit.js sync && node node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json && bun run lint:boundaries",
     "test": "bun run build && bun test tests",
     "build": "node node_modules/vite/bin/vite.js build",
-    "cms:config": "bun scripts/generate-cms-config.ts",
     "content:format": "bun scripts/format-content.ts",
-    "domain:sync": "bun scripts/sync-domain.ts",
+    "sync": "bun scripts/sync.ts",
     "icons": "bun scripts/build-icons.ts"
   },
   "dependencies": {

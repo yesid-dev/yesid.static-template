@@ -4,7 +4,7 @@ import { line } from '@yesid/content-contract';
 import { defineCollection } from '../src/lib/content/collections.ts';
 import { renderMarkdown } from '../src/lib/content/markdown.ts';
 import { createSeo } from '#domains/seo/index.ts';
-import { site } from '../src/lib/config/site.ts';
+import { builtSite as site } from '../src/lib/config/target.ts';
 
 test('Markdown removes executable HTML and dangerous links', () => {
   const html = renderMarkdown('## Heading\n\n**Text** <script>alert(1)</script><img src="x" onerror="alert(2)"> [link](javascript:alert%281%29) <iframe src="https://evil.invalid"></iframe>');

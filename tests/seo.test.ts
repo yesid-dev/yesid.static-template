@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { createSeo, type SeoPage, type SeoSettings } from '#domains/seo/index.ts';
-import { site } from '../src/lib/config/site.ts';
+import { builtSite as site } from '../src/lib/config/target.ts';
 import { read, sampleCatalog } from './helpers.ts';
 
 const map = sampleCatalog().map;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { languageFromPath } from '#lib/config/site.ts';
+  import { languageFromPath } from '#lib/site-map.ts';
   import { content, siteMap } from '#lib/content/index.ts';
   import ErrorSection from '#lib/sections/Error.svelte';
   let language = $derived(languageFromPath(page.url.pathname));

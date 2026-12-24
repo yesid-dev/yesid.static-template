@@ -21,7 +21,7 @@ A Custom Design that renders Owner text another way, or a publishing setup that 
 
 ## 1. Choose the slug
 
-Use lowercase letters, digits, dots and hyphens, up to 63 characters, starting with a letter or a digit. Login keeps some names for its own pages. `bun run cms:config` refuses a slug Login can't serve.
+Use lowercase letters, digits, dots and hyphens, up to 63 characters, starting with a letter or a digit. Login keeps some names for its own pages. `bun run sync` refuses a slug Login can't serve.
 
 Login also refuses a retired slug: the slug of any Site that has left Login is never given to another. The template can't see that list, so pick a slug no earlier Client has used.
 
@@ -33,12 +33,12 @@ gh repo create <owner>/<repo> --private --template yesid-dev/yesid.static-templa
 
 The repository's name must not be one of the Operator's own projects: Login's `scripts/new-client.ts` refuses any name starting with `yesid.`, and `transit` and `yesid-portfolio`.
 
-In `src/lib/config/site.ts`, set `SITE_DOMAIN`, `slug`, `repository`, the languages and the Business Facts. Replace `static/favicon.svg` with the Client's mark, with text as paths and any image embedded, then run `bun run icons` and `bun run domain:sync` so `favicon.ico`, `apple-touch-icon.png`, `wrangler.jsonc`, `static/_headers`, and `cms/config.yml` stay in sync; publishing refuses the placeholder mark. Then run these and push to `main`:
+In `src/lib/config/site.ts`, set `SITE_DOMAIN`, `slug`, `repository`, the languages and the Business Facts. Replace `static/favicon.svg` with the Client's mark, with text as paths and any image embedded, then run `bun run icons` and `bun run sync` so `favicon.ico`, `apple-touch-icon.png`, `wrangler.jsonc`, `static/_headers`, and `cms/config.yml` stay in sync; publishing refuses the placeholder mark. Then run these and push to `main`:
 
 ```sh
 bun install --frozen-lockfile
 bun run icons
-bun run domain:sync
+bun run sync
 bun run check
 bun run test
 ```
@@ -90,11 +90,11 @@ Recommend **Cloudflare Registrar** (wholesale at-cost pricing including `.ca`, z
 
 1. The Client signs into [dash.cloudflare.com](https://dash.cloudflare.com/), opens **Manage Account > Members > Invite**, enters `<operator-email>`, and assigns the **Administrator** role (never Super Administrator, so the Client keeps sole account/billing ownership and never shares a password).
 2. Because Cloudflare Workers `custom_domain: true` requires the Worker and DNS zone to live in the same Cloudflare account, this lets the Operator configure DNS, the `www.` -> apex `301` redirect rule, free **Email Routing** (`bonjour@<domain>` -> the Client's inbox, confirmed by one verification link), free cookie-free **Web Analytics** (owned by the Client), and the production Worker cleanly from one place.
-3. Mint a Worker-scoped API token in the Client's Cloudflare account for GitHub Actions (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), update `SITE_DOMAIN` in `src/lib/config/site.ts`, and run `bun run domain:sync`.
+3. Mint a Worker-scoped API token in the Client's Cloudflare account for GitHub Actions (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`), update `SITE_DOMAIN` in `src/lib/config/site.ts`, and run `bun run sync`.
 
 ## 8. Publish
 
-Publishing is set up separately in the README's "Start a client site". A failed build keeps the previous site up and opens an issue titled `Publishing failed`, assigned to the repository owner. The Operator handles the domain, then updates `SITE_DOMAIN` and runs `bun run domain:sync`.
+Publishing is set up separately in the README's "Start a client site". A failed build keeps the previous site up and opens an issue titled `Publishing failed`, assigned to the repository owner. The Operator handles the domain, then updates `SITE_DOMAIN` and runs `bun run sync`.
 
 After the first authorized publish, check that `<site>/admin/` leads to `login.yesid.dev/<slug>/`, that a save publishes by itself, and that `<site>/favicon.ico` returns the Client's mark.
 
@@ -109,7 +109,7 @@ After the first authorized publish, check that `<site>/admin/` leads to `login.y
 
 ## Optional: try a test copy on staging
 
-A test copy of this template can point its editor at Login's staging service. In `createCmsConfig` (`src/lib/content/cms.ts`), set `loginOrigin: 'https://staging.login.yesid.dev'` and add `branch: 'staging'`, then run `bun run cms:config` and commit `cms/config.yml` on that branch, as the `staging` branch of `yesid-dev/yesid-login-sandbox` does. Only the Operator's sandbox repository is installed on the staging App, so a Client's repository always uses production.
+A test copy of this template can point its editor at Login's staging service. In `createCmsConfig` (`src/lib/content/cms.ts`), set `loginOrigin` to `'https://staging.login.yesid.dev'` and add `branch: 'staging'`, then run `bun run sync` and commit `cms/config.yml` on that branch, as the `staging` branch of `yesid-dev/yesid-login-sandbox` does. Only the Operator's sandbox repository is installed on the staging App, so a Client's repository always uses production.
 
 ## Offboarding
 

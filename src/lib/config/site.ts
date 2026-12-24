@@ -1,60 +1,7 @@
-export type SiteTarget = 'production' | 'staging';
+// Everything a client site sets about itself. After any change here, run `bun run sync`.
 
-/** Single source of truth for the live domain. Change this hostname (e.g. 'client.ca') and run `bun run domain:sync`. */
-export const SITE_DOMAIN = 'example.invalid';
-/** Optional override if production DNS lives outside Cloudflare while staging stays on yesid.dev. */
-const STAGING_HOST_OVERRIDE: string | undefined = undefined;
-export const STAGING_HOST = STAGING_HOST_OVERRIDE ?? `staging.${SITE_DOMAIN}`;
-
-function assertBareHost(host: string, label: string): string {
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(host)) {
-    throw new Error(`Invalid ${label} "${host}": expected bare hostname without scheme, port, or slash`);
-  }
-  return host;
-}
-
-export const PRODUCTION_ORIGIN = `https://${assertBareHost(SITE_DOMAIN, 'SITE_DOMAIN')}`;
-export const STAGING_ORIGIN = `https://${assertBareHost(STAGING_HOST, 'STAGING_HOST')}`;
-
-function readPublicEnv(key: string): string | undefined {
-  try {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    const raw =
-      (typeof process !== 'undefined' ? process.env?.[key] : undefined) ??
-      metaEnv?.[key];
-    return raw?.trim() || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function readSiteEnv(): string | undefined {
-  return readPublicEnv('SITE_ENV') ?? readPublicEnv('PUBLIC_SITE_ENV');
-}
-
-const CF_ANALYTICS_TOKEN_RE = /^[a-f0-9]{16,64}$/i;
-
-/** Accepts only a clean Cloudflare Web Analytics hex token; ignores blank or malformed values. */
-export function resolveCfAnalyticsToken(raw: string | null | undefined): string | undefined {
-  const clean = raw?.trim();
-  if (!clean || !CF_ANALYTICS_TOKEN_RE.test(clean)) return undefined;
-  return clean.toLowerCase();
-}
-
-export function resolveSiteTarget(rawEnv: string | undefined = readSiteEnv()): {
-  readonly target: SiteTarget;
-  readonly origin: string;
-  readonly workerEnv: 'staging' | undefined;
-} {
-  const clean = rawEnv?.trim();
-  if (!clean || clean === 'production') {
-    return { target: 'production', origin: PRODUCTION_ORIGIN, workerEnv: undefined };
-  }
-  if (clean === 'staging') {
-    return { target: 'staging', origin: STAGING_ORIGIN, workerEnv: 'staging' };
-  }
-  throw new Error(`Unsupported SITE_ENV "${rawEnv}": expected "production" or "staging"`);
-}
+/** The live hostname, such as client.ca. */
+const SITE_DOMAIN = 'example.invalid';
 
 export interface BusinessHours {
   /** Full English day names, as schema.org reads them. */
@@ -91,11 +38,13 @@ export interface SiteIcon {
   readonly sizes?: string;
 }
 export interface SiteSettings {
+  readonly domain: string;
+  /** Only when staging doesn't live at `staging.<domain>`, for example while the domain's DNS is elsewhere. */
+  readonly stagingHost?: string;
   /** This site's name on Login. */
   readonly slug: string;
   /** `owner/name` of this site's GitHub repository. */
   readonly repository: string;
-  readonly origin: string;
   readonly languages: readonly SiteLanguage[];
   readonly defaultLanguage: string;
   readonly business: BusinessFacts;
@@ -103,15 +52,10 @@ export interface SiteSettings {
   readonly icons?: readonly SiteIcon[];
 }
 
-export const siteTarget = resolveSiteTarget();
-/** Optional client-owned Cloudflare Web Analytics beacon token (set via PUBLIC_CF_ANALYTICS_TOKEN on production builds). */
-export const cfAnalyticsToken =
-  siteTarget.target === 'production' ? resolveCfAnalyticsToken(readPublicEnv('PUBLIC_CF_ANALYTICS_TOKEN')) : undefined;
-
 export const site: SiteSettings = {
+  domain: SITE_DOMAIN,
   slug: 'yesid.static-template',
   repository: 'yesid-dev/yesid.static-template',
-  origin: siteTarget.origin,
   languages: [
     { code: 'fr', label: 'Français', ogLocale: 'fr_CA' },
     { code: 'en', label: 'English', ogLocale: 'en_CA' },
@@ -132,15 +76,3 @@ export const site: SiteSettings = {
     { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }
   ]
 };
-
-export const loginUrl = `https://login.yesid.dev/${site.slug}/`;
-export const workerName = (slug: string, target: SiteTarget = 'production') => {
-  const base = slug.replaceAll('.', '-');
-  return target === 'staging' ? `${base}-staging` : base;
-};
-/** The sample address must never reach a real host. */
-export function assertPublishable({ origin }: Pick<SiteSettings, 'origin'>): void {
-  if (new URL(origin).hostname.endsWith('.invalid')) throw new Error(`Set a real origin in site.ts before publishing, not ${origin}`);
-}
-export const languageFromPath = (path: string, settings = site) =>
-  settings.languages.find(({ code }) => code === path.split('/')[1])?.code ?? settings.defaultLanguage;

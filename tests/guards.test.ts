@@ -2,15 +2,10 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { publish } from '../scripts/deploy.ts';
-import { appleTouchIconPng, faviconIco } from '../scripts/build-icons.ts';
-import { expectedDomainFiles, formatDomainCutoverChecklist } from '../scripts/sync-domain.ts';
-import {
-  PRODUCTION_ORIGIN,
-  resolveCfAnalyticsToken,
-  resolveSiteTarget,
-  site,
-  STAGING_ORIGIN
-} from '../src/lib/config/site.ts';
+import { faviconIco } from '../scripts/build-icons.ts';
+import { derivedFiles } from '../scripts/sync.ts';
+import { site } from '../src/lib/config/site.ts';
+import { resolveAnalyticsToken, resolveTarget, target } from '../src/lib/config/target.ts';
 import { handleMissingFile, prerenderPolicy } from '../src/lib/prerender.ts';
 import { read } from './helpers.ts';
 
@@ -160,54 +155,58 @@ test('the failure message is written before anything that may be refused, which 
   }
 });
 
-test('the upload refuses the sample address before running anything', () => {
+const client = { domain: 'client.example.test', slug: 'client.site' };
+const live = resolveTarget(client);
+const staging = resolveTarget(client, 'staging');
+const madeFor = (origin: string, ico: Uint8Array = clientIco) => ({ robots: `User-agent: *\nSitemap: ${origin}/sitemap.xml\n`, ico });
+/** Publishes with a stand-in for Wrangler and returns the commands it was given. */
+function upload(target: Parameters<typeof publish>[0], build: Parameters<typeof publish>[1], exitCode = 0): string[][] {
   const calls: string[][] = [];
-  const run = (command: string[]) => { calls.push(command); return { exitCode: 0 }; };
-  expect(() => publish({ origin: 'https://example.invalid', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, run, clientIco)).toThrow('real origin');
-  expect(calls).toEqual([]);
+  publish(target, build, (command) => { calls.push(command); return { exitCode }; });
+  return calls;
+}
+
+test('the upload names its own Worker and reports a failure', () => {
+  const [command, ...more] = upload(live, madeFor(live.origin));
+  expect(more).toEqual([]);
+  expect(command.slice(-2)).toEqual(['--name', 'client-site']);
+  expect(command).not.toContain('--env');
+  expect(upload(staging, madeFor(staging.origin))[0].slice(-4)).toEqual(['--env', 'staging', '--name', 'client-site-staging']);
+  expect(() => upload(live, madeFor(live.origin), 1)).toThrow('upload failed');
 });
 
-test('the upload refuses the starter\'s placeholder artwork, however its file is written', () => {
+test('nothing is uploaded from the sample address, a build made for another address, or the starter\'s artwork', () => {
+  const run = () => { throw new Error('Wrangler ran'); };
+  const sample = resolveTarget({ domain: 'example.invalid', slug: 'client.site' });
+  expect(() => publish(sample, madeFor(sample.origin), run)).toThrow('real domain');
+  expect(() => publish(live, madeFor(staging.origin), run)).toThrow('Refused production upload');
+  expect(() => publish(staging, madeFor(live.origin), run)).toThrow('Refused staging upload');
+  expect(() => publish(live, madeFor(`${live.origin}.evil.test`), run)).toThrow('Refused production upload');
   // Samples, not the repository's file: a client's own mark must never fail this test.
   for (const svg of [placeholderArtwork, placeholderArtwork.replace('><rect', '>\n  <rect'), placeholderArtwork.replace('"#6b7280"', "'#6b7280'")]) {
-    const calls: string[][] = [];
-    const run = (command: string[]) => { calls.push(command); return { exitCode: 0 }; };
-    expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, run, faviconIco(svg))).toThrow('sample mark');
-    expect(calls).toEqual([]);
+    expect(() => publish(live, madeFor(live.origin, faviconIco(svg)), run)).toThrow('sample mark');
   }
   const ownArtworkWithAComment = clientSvg.replace('><rect', '><!-- replaced the placeholder mark --><rect');
-  expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, () => ({ exitCode: 0 }), faviconIco(ownArtworkWithAComment))).not.toThrow();
+  expect(upload(live, madeFor(live.origin, faviconIco(ownArtworkWithAComment)))).toHaveLength(1);
 });
 
 // Only in the starter: every client sets its own repository, so this can never run against a client's mark.
 test.if(site.repository === 'yesid-dev/yesid.static-template')('the starter itself still carries the placeholder that publishing refuses', () => {
-  expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, () => ({ exitCode: 0 }), readFileSync('static/favicon.ico'))).toThrow('sample mark');
+  expect(() => upload(live, madeFor(live.origin, readFileSync('static/favicon.ico')))).toThrow('sample mark');
 });
 
-test('the upload names its Worker, separates staging from production, and reports a failure', () => {
-  const calls: string[][] = [];
-  const settings = { origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' };
-  publish(settings, (command) => { calls.push(command); return { exitCode: 0 }; }, clientIco);
-  expect(calls).toHaveLength(1);
-  expect(calls[0].slice(-2)).toEqual(['--name', 'client-site']);
-  expect(() => publish(settings, () => ({ exitCode: 1 }), clientIco)).toThrow('upload failed');
+test('the build that upload reads is the one just made, for the target it was made for', () => {
+  expect(read('build/robots.txt').split('\n')).toContain(`Sitemap: ${target.origin}/sitemap.xml`);
+});
 
-  const stagingCalls: string[][] = [];
-  const stagingSettings = { origin: 'https://staging.client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' };
-  publish(stagingSettings, (command) => { stagingCalls.push(command); return { exitCode: 0 }; }, clientIco, 'staging');
-  expect(stagingCalls).toHaveLength(1);
-  expect(stagingCalls[0].slice(-4)).toEqual(['--env', 'staging', '--name', 'client-site-staging']);
-  expect(() => publish(settings, () => ({ exitCode: 0 }), clientIco, 'staging')).toThrow('Refused staging upload');
-  expect(() => publish(stagingSettings, () => ({ exitCode: 0 }), clientIco, 'production')).toThrow('Refused production upload');
-
-  // STAGING_HOST_OVERRIDE may name any host, so only the configured one tells staging from production.
-  const elsewhere = { origin: 'https://client-preview.example.test', slug: 'client.site', stagingOrigin: 'https://client-preview.example.test' };
-  expect(() => publish(elsewhere, () => ({ exitCode: 0 }), clientIco, 'staging')).not.toThrow();
-  expect(() => publish(elsewhere, () => ({ exitCode: 0 }), clientIco, 'production')).toThrow('Refused production upload');
-
-  expect(resolveSiteTarget('')).toEqual({ target: 'production', origin: PRODUCTION_ORIGIN, workerEnv: undefined });
-  expect(resolveSiteTarget('staging')).toEqual({ target: 'staging', origin: STAGING_ORIGIN, workerEnv: 'staging' });
-  expect(() => resolveSiteTarget('preview')).toThrow('Unsupported SITE_ENV');
+test('a target has its own host and Worker, wherever staging lives', () => {
+  expect(live).toEqual({ name: 'production', origin: 'https://client.example.test', workerName: 'client-site' });
+  expect(staging).toEqual({ name: 'staging', origin: 'https://staging.client.example.test', workerName: 'client-site-staging' });
+  const elsewhere = resolveTarget({ ...client, stagingHost: 'client-preview.example.test' }, 'staging');
+  expect(elsewhere.origin).toBe('https://client-preview.example.test');
+  expect(upload(elsewhere, madeFor(elsewhere.origin))).toHaveLength(1);
+  expect(() => resolveTarget(client, 'preview')).toThrow('Unsupported SITE_ENV');
+  for (const domain of ['https://client.ca', 'client.ca/', 'client.ca:443', 'client']) expect(() => resolveTarget({ ...client, domain })).toThrow('bare hostname');
 });
 
 test('wrangler production and staging Workers have disjoint names and disable workers.dev', () => {
@@ -245,20 +244,15 @@ test('the built site carries its security headers and preview noindex rule', () 
   expect(headers).toContain('Referrer-Policy: strict-origin-when-cross-origin');
   expect(headers).toContain('X-Frame-Options: DENY');
   expect(headers).toContain("connect-src 'self' https://cloudflareinsights.com");
-  expect(headers).toContain(`${STAGING_ORIGIN}/*`);
+  expect(headers).toContain(`${resolveTarget(site, 'staging').origin}/*`);
   expect(headers).toContain('X-Robots-Tag: noindex, nofollow, noarchive');
 });
 
-test('all domain-derived files, touch icon, analytics token, and cutover checklist stay in sync', () => {
-  for (const file of expectedDomainFiles()) {
-    expect({ path: file.path, content: read(file.path) }).toEqual(file);
-  }
-  expect(readFileSync('static/apple-touch-icon.png').equals(appleTouchIconPng(read('static/favicon.svg')))).toBe(true);
-  expect(resolveCfAnalyticsToken(undefined)).toBeUndefined();
-  expect(resolveCfAnalyticsToken('   ')).toBeUndefined();
-  expect(resolveCfAnalyticsToken('invalid!')).toBeUndefined();
-  expect(resolveCfAnalyticsToken(' 58CB1567d72b40d2b64ab9e9fb26eeb9 ')).toBe('58cb1567d72b40d2b64ab9e9fb26eeb9');
-  const checklist = formatDomainCutoverChecklist('client.ca').join('\n');
-  expect(checklist).toContain('www.client.ca -> https://client.ca/');
-  expect(checklist).toContain('PUBLIC_CF_ANALYTICS_TOKEN');
+test('every file derived from settings is up to date', () => {
+  for (const file of derivedFiles()) expect({ path: file.path, content: read(file.path) }).toEqual(file);
+});
+
+test('only a well-formed analytics token is used', () => {
+  for (const raw of [undefined, '   ', 'invalid!']) expect(resolveAnalyticsToken(raw)).toBeUndefined();
+  expect(resolveAnalyticsToken(' 58CB1567d72b40d2b64ab9e9fb26eeb9 ')).toBe('58cb1567d72b40d2b64ab9e9fb26eeb9');
 });

@@ -18,7 +18,6 @@ export const errorContract = z.strictObject({
   home: line('Lien vers l’accueil')
 });
 export const pageContract = z.strictObject(pageFields);
-export const fixedPageIds = ['home', 'about', 'blog', 'projects', 'privacy', 'terms'] as const;
 export const postContract = z.strictObject({
   title: line('Titre'),
   description: paragraph('Description pour les moteurs de recherche'),
@@ -33,9 +32,8 @@ export const projectContract = z.strictObject({
   services: list('Services', line('Service')),
   body: richText('Présentation du projet')
 });
+export type FixedPageText = z.infer<typeof pageContract>;
 export type MenuText = z.infer<typeof menuContract>;
 export type FooterText = z.infer<typeof footerContract>;
 export type ErrorText = z.infer<typeof errorContract>;
-export type FixedPageId = (typeof fixedPageIds)[number];
-export type Pages = Record<FixedPageId, z.infer<typeof pageContract>>;
 export type PostContent = z.infer<typeof postContract>;
