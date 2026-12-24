@@ -78,7 +78,7 @@ export function shorten(slug: string, maxBytes = MAX_SLUG_BYTES): string {
   return chars.slice(0, length).join('').replace(/-+$/, '');
 }
 
-export function entrySlug(text: string, key: string): string {
+function entrySlug(text: string, key: string): string {
   const slug = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
   return shorten(slug || `entry-${Array.from(key).map((char) => char.codePointAt(0)!.toString(16)).join('-')}`);

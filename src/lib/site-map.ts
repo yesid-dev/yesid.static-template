@@ -56,12 +56,7 @@ export function createSiteMap(settings: AddressSettings, definitions: readonly P
     rows,
     find,
     path: (id: string, language: string) => find(id, language)?.path,
-    resolve: (path: string) => rows.find((row) => row.path === path),
     alternates: (id: string) => rows.filter((row) => row.id === id),
-    switchTarget: (path: string, language: string) => {
-      const current = rows.find((row) => row.path === path);
-      return current ? find(current.id, language)?.path : undefined;
-    },
     navigation: (language: string) => rows.filter((row) => row.language === language && row.kind === 'fixed' && !row.inFooter),
     footerLinks: (language: string) => rows.filter((row) => row.language === language && row.inFooter)
   };

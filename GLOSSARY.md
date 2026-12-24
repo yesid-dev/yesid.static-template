@@ -36,7 +36,11 @@ Terms used across this repository. Terms about Login, its people and its Sites f
 
 **Business Facts**: Facts about the business that appear on many surfaces at once, such as phone, email and service area.
 
+**Site Map**: Every page of a Site with its address in each Active Language. Navigation, language links and what search engines read all come from it.
+
 **Fixed Page**: A page that is part of the site's structure and exists in every Active Language.
+
+**Collection**: A kind of content people add entries to, such as the Blog, with one listing page.
 
 **Blog Post**: An article created by the Owner or an Employee, which may exist in only one language.
 
