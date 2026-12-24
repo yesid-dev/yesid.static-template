@@ -2,6 +2,15 @@ import { z } from 'zod';
 import { parse } from 'yaml';
 import { contractFields, type CmsField, type ContentFolder } from '@yesid/content-contract';
 
+/** What any page says about itself, whichever fields its contract uses. */
+export interface PageText {
+  readonly title: string;
+  readonly description: string;
+  readonly body?: string;
+  readonly image?: string;
+  /** Set only for articles. A collection's other dates, such as an event's day, stay in its content. */
+  readonly published?: string;
+}
 export interface Entry<Name extends string = string, Content = unknown> {
   readonly id: string;
   readonly collection: Name;
@@ -9,7 +18,7 @@ export interface Entry<Name extends string = string, Content = unknown> {
   readonly slug: string;
   /** True when the address comes from the file name; false when a collection's `slug` callback derives it from content. */
   readonly fromFileName: boolean;
-  readonly metadata: { readonly title: string; readonly description: string; readonly image?: string };
+  readonly metadata: PageText;
   readonly content: Content;
   readonly shared: unknown;
 }

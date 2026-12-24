@@ -1,6 +1,15 @@
 import type { SiteSettings } from './config/site.ts';
-import { createSiteMap, type PageDefinition } from './site-map.ts';
-import { byteLength, loadCollections, MAX_SLUG_BYTES, shorten, type CollectionDefinition, type Entry } from './content/collections.ts';
+import { createSiteMap, type PageDefinition, type SiteMap } from './site-map.ts';
+import { byteLength, loadCollections, MAX_SLUG_BYTES, shorten, type CollectionDefinition, type Entry, type PageText } from './content/collections.ts';
+
+type Row = SiteMap['rows'][number];
+/** One page in one language, complete: the page itself, its head, the sitemap and the llms files all read this. */
+export interface PageDescription extends Row, PageText {
+  /** From home down to this page, through the listing page of an entry's collection. */
+  readonly trail: readonly { readonly name: string; readonly url: string }[];
+  /** This page in every language it exists in, itself included. */
+  readonly alternates: readonly Row[];
+}
 
 /** Addresses the site's own routes and language prefixes already use. */
 const reservedRoots = (settings: SiteSettings) => ['admin', '404', ...settings.languages.map(({ code }) => code)];
@@ -82,10 +91,19 @@ export function createCatalog<const Definitions extends readonly CollectionDefin
   return {
     entries, map,
     find,
-    /** The pages from home down to this one, through the listing page of an entry's collection. */
-    trail: (id: string, language: string) => {
-      const listing = definitions.find(({ name }) => name === find(id, language)?.collection)?.listing;
-      return [...new Set(['home', listing ?? id, id])].flatMap((step) => map.find(step, language) ?? []);
+    /** Every page of the site. `fixedText` supplies the Fixed Pages' text; entries bring their own. */
+    describe: (fixedText: (id: string, language: string) => PageText): readonly PageDescription[] => {
+      const textOf = ({ id, language }: Row) => find(id, language)?.metadata ?? fixedText(id, language);
+      return map.rows.map((row) => {
+        const { title, description, body, image, published } = textOf(row);
+        const listing = definitions.find(({ name }) => name === find(row.id, row.language)?.collection)?.listing;
+        const steps = [...new Set(['home', listing ?? row.id, row.id])].flatMap((id) => map.find(id, row.language) ?? []);
+        return {
+          ...row, title, description, body, image, published,
+          trail: steps.map((step) => ({ name: textOf(step).title, url: step.url })),
+          alternates: map.alternates(row.id)
+        };
+      });
     },
     listing: (pageId: string, language: string) => {
       const definition = definitions.find(({ listing }) => listing === pageId);

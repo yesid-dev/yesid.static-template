@@ -2,7 +2,7 @@ import { site } from '../config/site.ts';
 import { createCatalog } from '../collection-catalog.ts';
 import { fixedPages } from '../site-map.ts';
 import { collections } from './registry.ts';
-import { errorContract, fixedPageIds, footerContract, menuContract, pageContract, type Pages } from './contract.ts';
+import { errorContract, fixedPageIds, footerContract, menuContract, pageContract, type FixedPageId, type Pages } from './contract.ts';
 
 const files = import.meta.glob('./*.json', { eager: true, import: 'default' });
 export const content = Object.fromEntries(site.languages.map(({ code }) => [code, {
@@ -14,3 +14,4 @@ export const content = Object.fromEntries(site.languages.map(({ code }) => [code
 const sources = import.meta.glob<string>('./*/*.md', { eager: true, query: '?raw', import: 'default' });
 export const catalog = createCatalog(site, fixedPages, collections, sources);
 export const siteMap = catalog.map;
+export const pages = catalog.describe((id, language) => content[language].pages[id as FixedPageId]);

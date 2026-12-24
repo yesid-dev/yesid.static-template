@@ -171,17 +171,45 @@ test('collection identities stay separate', () => {
   expect(new Set(entries.map(({ id }) => id)).size).toBe(2);
 });
 
+const describedPages = [
+  { id: 'home', kind: 'fixed' as const, slugs: { fr: '', en: '', es: '' } },
+  { id: 'library', kind: 'fixed' as const, slugs: { fr: 'guides', en: 'library', es: 'recursos' } }
+];
+const describe = (definition: CollectionDefinition, sources: Record<string, string>) =>
+  createCatalog(settings, describedPages, [definition], sources).describe((id, language) => ({ title: `${id} ${language}`, description: 'Fixed', body: 'Text' }));
+
+test('a page is described once, from its own collection or the Fixed Pages\' text', () => {
+  const notes = defineCollection({
+    name: 'notes', label: 'Notes', listing: 'library', contract: z.strictObject({ title: line('Title'), day: date('Day'), body: paragraph('Body') }),
+    metadata: (data) => ({ title: data.title, description: 'Note', body: data.body, published: data.day }), present: (data) => data
+  });
+  const pages = describe(notes, { './notes/one.fr.md': "---\ntitle: Un\nday: '2026-01-02'\n---\nBonjour\n" });
+  expect(pages).toHaveLength(7);
+  expect(pages.find(({ id }) => id === 'notes:one')).toMatchObject({
+    path: '/guides/one/', language: 'fr', title: 'Un', description: 'Note', body: 'Bonjour', published: '2026-01-02', noindex: false
+  });
+  const library = pages.find(({ path }) => path === '/en/library/')!;
+  expect(library).toMatchObject({ title: 'library en', description: 'Fixed', body: 'Text' });
+  expect(library.published).toBeUndefined();
+  expect(library.alternates.map(({ language }) => language)).toEqual(['fr', 'en', 'es']);
+});
+
+test('only a declared published date makes an article: another date stays content', () => {
+  const events = defineCollection({
+    name: 'events', label: 'Events', listing: 'library', contract: z.strictObject({ title: line('Title'), date: date('Date') }),
+    metadata: (data) => ({ title: data.title, description: 'Event' }), present: (data) => data
+  });
+  const page = describe(events, { './events/one.fr.md': "---\ntitle: Fête\ndate: '2027-06-24'\n---\n" }).find(({ id }) => id === 'events:one')!;
+  expect(page.published).toBeUndefined();
+});
+
 test('an entry is reached through its collection\'s listing page, whatever the collection is called', () => {
-  const pages = [
-    { id: 'home', kind: 'fixed' as const, slugs: { fr: '', en: '', es: '' } },
-    { id: 'library', kind: 'fixed' as const, slugs: { fr: 'guides', en: 'library', es: 'recursos' } }
-  ];
-  const trail = (listing: string, id: string) =>
-    createCatalog(settings, pages, [{ ...resources, listing }], { './resources/manual.fr.md': source('Guide') }).trail(id, 'fr').map((row) => row.id);
-  expect(trail('library', 'resources:manual')).toEqual(['home', 'library', 'resources:manual']);
-  expect(trail('home', 'resources:manual')).toEqual(['home', 'resources:manual']);
-  expect(trail('library', 'library')).toEqual(['home', 'library']);
-  expect(trail('library', 'home')).toEqual(['home']);
+  const trail = (listing: string, path: string) =>
+    describe({ ...resources, listing }, { './resources/manual.fr.md': source('Guide') }).find((page) => page.path === path)!.trail.map(({ name }) => name);
+  expect(trail('library', '/guides/manual/')).toEqual(['home fr', 'library fr', 'Guide']);
+  expect(trail('home', '/manual/')).toEqual(['home fr', 'Guide']);
+  expect(trail('library', '/guides/')).toEqual(['home fr', 'library fr']);
+  expect(trail('library', '/')).toEqual(['home fr']);
 });
 
 test('a collection can list its entries on each language home', () => {

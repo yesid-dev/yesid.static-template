@@ -23,7 +23,7 @@ The sample business is fake. `example.invalid` cannot be a production destinatio
 
 ## Repeatable collections
 
-Blog and Projects are examples registered in `src/lib/content/registry.ts`. A collection defines its name, CMS label, listing page, Content Contract, metadata mapping and presentation data. The shared pipeline discovers its files, validates content and shared fields, ties translations together, generates paths and supplies listings. It has no required date, photo, title or body field. The metadata mapping supplies the page title and description from whichever fields the collection owns.
+Blog and Projects are examples registered in `src/lib/content/registry.ts`. A collection defines its name, CMS label, listing page, Content Contract, metadata mapping and presentation data. The shared pipeline discovers its files, validates content and shared fields, ties translations together, generates paths and supplies listings. It has no required date, photo, title or body field. The metadata mapping says what every page needs from whichever fields the collection owns: a title and a description, and optionally `body` (its full text for `llms-full.txt`), `image` (its link preview) and `published`. A `published` date makes the entry an article in search data and dates it in the sitemap; leave it out for any other kind of date, such as an event's day. The page, its head, the sitemap and both llms files read the one description the catalog builds from this.
 
 ```ts
 const resources = defineCollection({
@@ -75,7 +75,7 @@ A single static `404.html` cannot select a language from an unknown request URL 
 ## Ownership and maintenance
 
 - `config/site.ts`: Business Facts and settings.
-- `site-map.ts` and `collection-catalog.ts`: page identities, translated paths, available translations and queries.
+- `site-map.ts` and `collection-catalog.ts`: page identities, translated paths, available translations, queries and the one description of each page.
 - `content/contract.ts`: editable shape, inferred types and CMS fields, using released `@yesid/content-contract` 0.6.0, whose folders also carry each collection's `identifierField`.
 - `content/collections.ts`: generic parsing and contract-derived shared-field checks.
 - `content/registry.ts`: collection definitions and typed presentation data.

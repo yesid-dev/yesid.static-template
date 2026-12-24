@@ -10,15 +10,15 @@
   title={data.page.title}
   description={data.page.description}
   homeDescription={data.homeDescription}
-  canonical={data.row.url}
-  language={data.row.language}
-  alternates={data.alternates}
-  image={data.entry?.metadata.image}
-  articleDate={data.entry?.collection === 'posts' ? data.entry.content.date : undefined}
-  breadcrumbs={data.breadcrumbs}
-  noindex={data.row.noindex}
+  canonical={data.page.url}
+  language={data.page.language}
+  alternates={data.page.alternates}
+  image={data.page.image}
+  articleDate={data.page.published}
+  breadcrumbs={data.page.trail}
+  noindex={data.page.noindex}
 />
-<Header text={data.menu} navigation={data.navigation} alternates={data.alternates} />
+<Header text={data.menu} navigation={data.navigation} alternates={data.page.alternates} />
 {#if data.entry}
   {@const Detail = collectionViews[data.entry.collection].detail}
   <Detail entry={data.entry} />
