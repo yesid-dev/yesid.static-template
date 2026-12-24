@@ -10,7 +10,7 @@ Use Node 24 and Bun from `.bun-version`.
 - `bun run build`
 - `bun run cms:config`
 - `bun run content:format`
-- `bun run domain:sync` syncs `wrangler.jsonc`, `static/_headers`, `static/manifest.webmanifest`, and `cms/config.yml` from `SITE_DOMAIN` (`--check` verifies).
+- `bun run domain:sync` syncs `wrangler.jsonc`, `static/_headers`, and `cms/config.yml` from `SITE_DOMAIN` (`--check` verifies).
 - `bun run icons` regenerates `static/favicon.ico` and `static/apple-touch-icon.png` from `static/favicon.svg`; keep all three.
 
 Keep Business Facts and settings in `src/lib/config/site.ts`. Fixed Page identities and translated slugs belong to the Site Map. All language plumbing derives from settings. Owner-editable fields, types and checks originate in `src/lib/content/contract.ts`; use the released package, never copy it. Check structure only, never constrain wording. Values code depends on stay in code.

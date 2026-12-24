@@ -72,6 +72,7 @@ export function createCatalog<const Definitions extends readonly CollectionDefin
     if (parent === undefined) throw new Error(`Missing collection path: ${collection}/${language}`);
     return parent;
   };
+  const find = (id: string, language: string) => entries.find((entry) => entry.id === id && entry.language === language);
   const paths = entryPaths(entries, parentFor, settings, pages);
   const entryPages: PageDefinition[] = [...new Set(entries.map(({ id }) => id))].map((id) => ({
     id, kind: 'entry', slugs: Object.fromEntries(entries.filter((entry) => entry.id === id).map((entry) =>
@@ -80,7 +81,12 @@ export function createCatalog<const Definitions extends readonly CollectionDefin
   const map = createSiteMap(settings, [...pages, ...entryPages]);
   return {
     entries, map,
-    find: (id: string, language: string) => entries.find((entry) => entry.id === id && entry.language === language),
+    find,
+    /** The pages from home down to this one, through the listing page of an entry's collection. */
+    trail: (id: string, language: string) => {
+      const listing = definitions.find(({ name }) => name === find(id, language)?.collection)?.listing;
+      return [...new Set(['home', listing ?? id, id])].flatMap((step) => map.find(step, language) ?? []);
+    },
     listing: (pageId: string, language: string) => {
       const definition = definitions.find(({ listing }) => listing === pageId);
       return definition ? {

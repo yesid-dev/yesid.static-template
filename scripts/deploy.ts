@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   assertPublishable,
   site,
+  STAGING_ORIGIN,
   workerName,
   type SiteSettings,
   type SiteTarget
@@ -10,26 +11,29 @@ import { assertOwnMark, ICO } from './mark.ts';
 
 type Run = (command: string[]) => { readonly exitCode: number | null };
 
-function assertTargetOrigin(origin: string, target: SiteTarget): void {
-  const host = new URL(origin).hostname;
-  const isStagingHost = host.startsWith('staging.');
-  if (target === 'staging' && !isStagingHost) {
+interface PublishSettings extends Pick<SiteSettings, 'origin' | 'slug'> {
+  readonly stagingOrigin: string;
+}
+
+function assertTargetOrigin({ origin, stagingOrigin }: PublishSettings, target: SiteTarget): void {
+  const isStaging = origin === stagingOrigin;
+  if (target === 'staging' && !isStaging) {
     throw new Error(`Refused staging upload with non-staging origin ${origin}; set SITE_ENV=staging`);
   }
-  if (target === 'production' && isStagingHost) {
+  if (target === 'production' && isStaging) {
     throw new Error(`Refused production upload with staging origin ${origin}`);
   }
 }
 
 /** `ico` is the site's favicon.ico; the starter's placeholder one is refused, so no client publishes it. */
 export function publish(
-  settings: Pick<SiteSettings, 'origin' | 'slug'>,
+  settings: PublishSettings,
   run: Run,
   ico: Uint8Array,
   target: SiteTarget = 'production'
 ): void {
   assertPublishable(settings);
-  assertTargetOrigin(settings.origin, target);
+  assertTargetOrigin(settings, target);
   assertOwnMark(ico);
   const envFlags = target === 'staging' ? ['--env', 'staging'] : [];
   // Explicit --env and --name prevent config or ambient CLOUDFLARE_ENV drift from targeting another Worker.
@@ -57,7 +61,7 @@ if (import.meta.main) {
     }
   }
   publish(
-    site,
+    { ...site, stagingOrigin: STAGING_ORIGIN },
     (command) => Bun.spawnSync(command, { stdout: 'inherit', stderr: 'inherit', env: cleanEnv }),
     readFileSync(ICO),
     target

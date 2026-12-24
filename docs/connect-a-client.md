@@ -33,7 +33,7 @@ gh repo create <owner>/<repo> --private --template yesid-dev/yesid.static-templa
 
 The repository's name must not be one of the Operator's own projects: Login's `scripts/new-client.ts` refuses any name starting with `yesid.`, and `transit` and `yesid-portfolio`.
 
-In `src/lib/config/site.ts`, set `SITE_DOMAIN`, `slug`, `repository`, the languages and the Business Facts. Replace `static/favicon.svg` with the Client's mark, with text as paths and any image embedded, then run `bun run icons` and `bun run domain:sync` so `favicon.ico`, `apple-touch-icon.png`, `wrangler.jsonc`, `static/_headers`, `static/manifest.webmanifest`, and `cms/config.yml` stay in sync; publishing refuses the placeholder mark. Then run these and push to `main`:
+In `src/lib/config/site.ts`, set `SITE_DOMAIN`, `slug`, `repository`, the languages and the Business Facts. Replace `static/favicon.svg` with the Client's mark, with text as paths and any image embedded, then run `bun run icons` and `bun run domain:sync` so `favicon.ico`, `apple-touch-icon.png`, `wrangler.jsonc`, `static/_headers`, and `cms/config.yml` stay in sync; publishing refuses the placeholder mark. Then run these and push to `main`:
 
 ```sh
 bun install --frozen-lockfile

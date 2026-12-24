@@ -1,6 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { buildWebManifest } from '../domains/seo/index.ts';
 import {
   site,
   SITE_DOMAIN,
@@ -58,6 +57,7 @@ export function renderWebWranglerJsonc({
   ].join('\n');
 }
 
+/** Cloudflare joins the values of every matching rule, so a narrower rule first drops the general Cache-Control. */
 export function renderStaticHeaders({ stagingOrigin }: { readonly stagingOrigin: string }): string {
   return [
     '/*',
@@ -70,21 +70,27 @@ export function renderStaticHeaders({ stagingOrigin }: { readonly stagingOrigin:
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
     '/_app/immutable/*',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
     '/images/uploads/*',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
     '',
     '/favicon.ico',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
     '',
     '/favicon.svg',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
     '',
     '/apple-touch-icon.png',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
     '',
     '/manifest.webmanifest',
+    '  ! Cache-Control',
     '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',
     '',
     `${stagingOrigin}/*`,
@@ -96,16 +102,7 @@ export function renderStaticHeaders({ stagingOrigin }: { readonly stagingOrigin:
   ].join('\n');
 }
 
-export function renderManifestJson(): string {
-  const defaultHomePath = `src/lib/content/home.${site.defaultLanguage}.json`;
-  const home = JSON.parse(readFileSync(defaultHomePath, 'utf8')) as { description?: string };
-  return buildWebManifest({
-    name: site.business.name,
-    description: home.description ?? site.business.name,
-    language: site.defaultLanguage
-  });
-}
-
+/** Files derived from settings alone. An Owner's text must never reach one: their save would leave it out of date. */
 export function expectedDomainFiles(): readonly { readonly path: string; readonly content: string }[] {
   const currentWeb = Bun.JSONC.parse(readFileSync('wrangler.jsonc', 'utf8')) as { compatibility_date?: string };
   return [
@@ -121,10 +118,6 @@ export function expectedDomainFiles(): readonly { readonly path: string; readonl
     {
       path: 'static/_headers',
       content: renderStaticHeaders({ stagingOrigin: STAGING_ORIGIN })
-    },
-    {
-      path: 'static/manifest.webmanifest',
-      content: renderManifestJson()
     },
     {
       path: 'cms/config.yml',

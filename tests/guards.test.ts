@@ -163,7 +163,7 @@ test('the failure message is written before anything that may be refused, which 
 test('the upload refuses the sample address before running anything', () => {
   const calls: string[][] = [];
   const run = (command: string[]) => { calls.push(command); return { exitCode: 0 }; };
-  expect(() => publish({ origin: 'https://example.invalid', slug: 'client.site' }, run, clientIco)).toThrow('real origin');
+  expect(() => publish({ origin: 'https://example.invalid', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, run, clientIco)).toThrow('real origin');
   expect(calls).toEqual([]);
 });
 
@@ -172,33 +172,38 @@ test('the upload refuses the starter\'s placeholder artwork, however its file is
   for (const svg of [placeholderArtwork, placeholderArtwork.replace('><rect', '>\n  <rect'), placeholderArtwork.replace('"#6b7280"', "'#6b7280'")]) {
     const calls: string[][] = [];
     const run = (command: string[]) => { calls.push(command); return { exitCode: 0 }; };
-    expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site' }, run, faviconIco(svg))).toThrow('sample mark');
+    expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, run, faviconIco(svg))).toThrow('sample mark');
     expect(calls).toEqual([]);
   }
   const ownArtworkWithAComment = clientSvg.replace('><rect', '><!-- replaced the placeholder mark --><rect');
-  expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site' }, () => ({ exitCode: 0 }), faviconIco(ownArtworkWithAComment))).not.toThrow();
+  expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, () => ({ exitCode: 0 }), faviconIco(ownArtworkWithAComment))).not.toThrow();
 });
 
 // Only in the starter: every client sets its own repository, so this can never run against a client's mark.
 test.if(site.repository === 'yesid-dev/yesid.static-template')('the starter itself still carries the placeholder that publishing refuses', () => {
-  expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site' }, () => ({ exitCode: 0 }), readFileSync('static/favicon.ico'))).toThrow('sample mark');
+  expect(() => publish({ origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' }, () => ({ exitCode: 0 }), readFileSync('static/favicon.ico'))).toThrow('sample mark');
 });
 
 test('the upload names its Worker, separates staging from production, and reports a failure', () => {
   const calls: string[][] = [];
-  const settings = { origin: 'https://client.example.test', slug: 'client.site' };
+  const settings = { origin: 'https://client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' };
   publish(settings, (command) => { calls.push(command); return { exitCode: 0 }; }, clientIco);
   expect(calls).toHaveLength(1);
   expect(calls[0].slice(-2)).toEqual(['--name', 'client-site']);
   expect(() => publish(settings, () => ({ exitCode: 1 }), clientIco)).toThrow('upload failed');
 
   const stagingCalls: string[][] = [];
-  const stagingSettings = { origin: 'https://staging.client.example.test', slug: 'client.site' };
+  const stagingSettings = { origin: 'https://staging.client.example.test', slug: 'client.site', stagingOrigin: 'https://staging.client.example.test' };
   publish(stagingSettings, (command) => { stagingCalls.push(command); return { exitCode: 0 }; }, clientIco, 'staging');
   expect(stagingCalls).toHaveLength(1);
   expect(stagingCalls[0].slice(-4)).toEqual(['--env', 'staging', '--name', 'client-site-staging']);
   expect(() => publish(settings, () => ({ exitCode: 0 }), clientIco, 'staging')).toThrow('Refused staging upload');
   expect(() => publish(stagingSettings, () => ({ exitCode: 0 }), clientIco, 'production')).toThrow('Refused production upload');
+
+  // STAGING_HOST_OVERRIDE may name any host, so only the configured one tells staging from production.
+  const elsewhere = { origin: 'https://client-preview.example.test', slug: 'client.site', stagingOrigin: 'https://client-preview.example.test' };
+  expect(() => publish(elsewhere, () => ({ exitCode: 0 }), clientIco, 'staging')).not.toThrow();
+  expect(() => publish(elsewhere, () => ({ exitCode: 0 }), clientIco, 'production')).toThrow('Refused production upload');
 
   expect(resolveSiteTarget('')).toEqual({ target: 'production', origin: PRODUCTION_ORIGIN, workerEnv: undefined });
   expect(resolveSiteTarget('staging')).toEqual({ target: 'staging', origin: STAGING_ORIGIN, workerEnv: 'staging' });
