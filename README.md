@@ -54,7 +54,7 @@ Blog retains title, description, date, optional cover photo, photo description a
 
 Markdown becomes HTML at build time through Marked with raw HTML removed, followed by the sanitize-html allowlist. Login guarantees which files change and who changes them, not what they say, so a Site connects to Login only while it keeps this build-time sanitizing and keeps its previous site up when a build fails; see [docs/connect-a-client.md](docs/connect-a-client.md). Photos upload to `static/images/uploads` and are served from `/images/uploads`. The editor renames a photo to plain characters, converts it to WebP and caps it at 2048 pixels before it uploads, so no build step resizes images.
 
-**Login rules:** a save only reaches the repository when its path matches `CONTENT_FILES` in the `yesid.login` repository, and the editor can only read paths that match. Those rules allow root JSON, one-level collection Markdown in any folder a collection name can be, and raster uploads, so a new collection needs no Login change. A file the editor must reach outside those rules won't work. `tests/login-rules.test.ts` holds a hand-kept copy of them, updated when they change. The template tests cover content create, edit and delete through the public catalog interface. They don't prove a real save through live Login, so do not reuse a real client's domain or membership to test one. Keep this repository's deployment disabled while testing dummy content.
+**Login rules:** a save only reaches the repository when its path matches the rules Login owns: root JSON, one-level collection Markdown in any folder a collection name can be, and raster uploads. `@yesid/content-contract` carries those rules, so `bun run cms:config` and the tests stop on a slug or a path Login can't save, and name it. A new collection needs no Login change. The template tests cover content create, edit and delete through the public catalog interface. They don't prove a real save through live Login, so do not reuse a real client's domain or membership to test one. Keep this repository's deployment disabled while testing dummy content.
 
 
 ## Link previews, icons and structured data
@@ -76,7 +76,7 @@ A single static `404.html` cannot select a language from an unknown request URL 
 
 - `config/site.ts`: Business Facts and settings.
 - `site-map.ts` and `collection-catalog.ts`: page identities, translated paths, available translations, queries and the one description of each page.
-- `content/contract.ts`: editable shape, inferred types and CMS fields, using released `@yesid/content-contract` 0.6.0, whose folders also carry each collection's `identifierField`.
+- `content/contract.ts`: editable shape, inferred types and CMS fields, using released `@yesid/content-contract`, whose folders also carry each collection's `identifierField`.
 - `content/collections.ts`: generic parsing and contract-derived shared-field checks.
 - `content/registry.ts`: collection definitions and typed presentation data.
 - `content/index.ts`: build-time discovery and validation.

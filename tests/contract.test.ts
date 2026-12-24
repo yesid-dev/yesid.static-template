@@ -46,13 +46,6 @@ test('every Fixed Page has its editor entry, and the groups come before the fold
   for (const id of fixedPageIds) expect(inEditor).toContain(id);
   expect(createCmsConfig().collections?.map(({ name }) => name)).toEqual([...contentGroups, ...collections].map(({ name }) => name));
 });
-test('the site slug is one Login can serve', () => {
-  // Mirrors validSlug in Login's src/sites.ts. A reserved word there is one of its own paths.
-  // Login also refuses a retired slug, which it keeps in its database; no template test can see that.
-  const reserved = ['auth', 'api', 'admin', 'login', 'editor', 'account', 'privacy', 'terms', 'legal', 'relay'];
-  expect(site.slug).toMatch(/^[a-z0-9][a-z0-9.-]{0,62}$/);
-  expect(reserved).not.toContain(site.slug);
-});
 test('structure is checked while owner wording stays unrestricted', () => {
   const source = JSON.parse(read(`src/lib/content/menu.${site.defaultLanguage}.json`));
   expect(menuContract.safeParse({ ...source, skip: 'A'.repeat(10000) }).success).toBe(true);
@@ -75,4 +68,11 @@ test('all collections validate their contracts and shared fields', () => {
   const sources = sampleSources();
   const languages = site.languages.map(({ code }) => code);
   expect(() => loadCollections(collections, sources, languages)).not.toThrow();
+});
+test.if(collections.map(({ name }): string => name).includes('posts'))('a post saved by the editor in one language, with no photo or description, builds', () => {
+  // The exact shape Sveltia CMS 0.261.0 wrote in a real editor run: unquoted date, empty optional fields.
+  const saved = "---\ntitle: Été à Montréal\ndescription: Résumé\ndate: 2026-11-07\nphoto: ''\nphotoAlt: ''\n---\n\nCorps\n";
+  const [post] = loadCollections(collections, { [`./posts/ete-a-montreal.${site.defaultLanguage}.md`]: saved }, site.languages.map(({ code }) => code));
+  expect(post.slug).toBe('ete-a-montreal');
+  expect(post.language).toBe(site.defaultLanguage);
 });
