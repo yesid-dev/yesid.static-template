@@ -5,7 +5,7 @@
     "": {
       "name": "yesid.static-template",
       "dependencies": {
-        "@yesid/content-contract": "https://github.com/yesid-dev/yesid.content-contract/releases/download/v0.7.0/yesid-content-contract-0.7.0.tgz",
+        "@yesid/content-contract": "https://github.com/yesid-dev/yesid.content-contract/releases/download/v0.7.1/yesid-content-contract-0.7.1.tgz",
         "marked": "18.1.3",
         "sanitize-html": "2.18.2",
         "yaml": "2.9.1",
@@ -266,7 +266,7 @@
 
     "@types/sanitize-html": ["@types/sanitize-html@2.16.2", "", { "dependencies": { "htmlparser2": "^12.0" } }, "sha512-kuAbgDCFv418flrp3z4o/4ufLA/5ovmXRH0L419iZCPGO7w00znjeDI5Wy/KZWNIBpDQc7hucCK+J5almB6FyA=="],
 
-    "@yesid/content-contract": ["@yesid/content-contract@https://github.com/yesid-dev/yesid.content-contract/releases/download/v0.7.0/yesid-content-contract-0.7.0.tgz", { "peerDependencies": { "zod": "^4.6.0" } }, "sha512-rr0nfd+5VmK21WpOM7Yk2LzODba0zqqj7wVg7kLzdAU1vUFF02CM11Y1WkUOjHPXQKIQX4gqd22VmydJ1QbYMg=="],
+    "@yesid/content-contract": ["@yesid/content-contract@https://github.com/yesid-dev/yesid.content-contract/releases/download/v0.7.1/yesid-content-contract-0.7.1.tgz", { "peerDependencies": { "zod": "^4.6.0" } }, "sha512-+2G8OFozU16zM8zpwTYLGp+pq7Hh2vhfYUKNp1YHVj6+8wDNDX+gomqZAenSkwuQcu8aEyR2tJGs3BiffgzcEA=="],
 
     "acorn": ["acorn@8.19.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw=="],
 

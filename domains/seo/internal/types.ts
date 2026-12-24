@@ -1,4 +1,4 @@
-export interface SeoBusinessHours {
+interface SeoBusinessHours {
   readonly days: readonly string[];
   readonly opens: string;
   readonly closes: string;

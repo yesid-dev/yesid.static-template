@@ -36,4 +36,3 @@ export type FixedPageText = z.infer<typeof pageContract>;
 export type MenuText = z.infer<typeof menuContract>;
 export type FooterText = z.infer<typeof footerContract>;
 export type ErrorText = z.infer<typeof errorContract>;
-export type PostContent = z.infer<typeof postContract>;

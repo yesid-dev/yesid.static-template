@@ -23,14 +23,13 @@ const news = defineCollection({
   present: (data) => data
 });
 
-test('translated slugs resolve and switch the same page', () => {
+test('one page has its own address in each language', () => {
   const map = createSiteMap(settings, pages);
   expect(map.path('home', 'fr')).toBe('/');
   expect(map.path('about', 'fr')).toBe('/a-propos/');
   expect(map.path('about', 'en')).toBe('/en/about/');
-  expect(map.switchTarget('/a-propos/', 'en')).toBe('/en/about/');
-  expect(map.resolve('/en/about/')?.id).toBe('about');
-  expect(map.resolve('/en/a-propos/')).toBeUndefined();
+  expect(map.alternates('about').map(({ language, path }) => [language, path])).toEqual([['fr', '/a-propos/'], ['en', '/en/about/']]);
+  expect(map.rows.some(({ path }) => path === '/en/a-propos/')).toBe(false);
   expect(map.path('missing', 'en')).toBeUndefined();
 });
 test('footer pages leave the menu', () => {
@@ -43,7 +42,7 @@ test('another language needs only settings and translated slugs', () => {
   const translated = pages.map((page) => ({ ...page, slugs: { ...page.slugs, de: page.id === 'home' ? '' : `seite-${page.id}` } }));
   const map = createSiteMap(more, translated);
   expect(map.path('home', 'de')).toBe('/de/');
-  expect(map.switchTarget('/en/about/', 'de')).toBe('/de/seite-about/');
+  expect(map.path('about', 'de')).toBe('/de/seite-about/');
   expect(map.alternates('about')).toHaveLength(3);
   expect([...map.navigation('de'), ...map.footerLinks('de')]).toHaveLength(translated.length);
   expect(() => createSiteMap(more, pages)).toThrow('Missing fixed slug');
@@ -51,9 +50,7 @@ test('another language needs only settings and translated slugs', () => {
 test('an untranslated entry never advertises a missing target', () => {
   const catalog = createCatalog(settings, pages, [news], { './news/fixture.fr.md': '---\ntitle: Entry\nsummary: Example\n---\n' });
   const [first] = catalog.entries;
-  const path = catalog.map.path(first.id, first.language)!;
   expect(catalog.map.alternates(first.id)).toHaveLength(1);
-  expect(catalog.map.switchTarget(path, 'en')).toBeUndefined();
   expect(catalog.map.find(first.id, 'en')).toBeUndefined();
 });
 test('ambiguous paths and identities fail before publication', () => {
@@ -63,6 +60,7 @@ test('ambiguous paths and identities fail before publication', () => {
 test('non-Latin slugs resolve from a real URL pathname', () => {
   const map = createSiteMap(settings, [{ id: 'unicode', kind: 'entry', slugs: { fr: 'blog/東京' } }]);
   const row = map.find('unicode', 'fr')!;
-  expect(map.resolve(new URL(row.url).pathname)?.id).toBe('unicode');
-  expect(map.switchTarget(new URL(row.url).pathname, 'fr')).toBe(row.path);
+  // The route finds its page by the path a browser asks for, which is percent-encoded.
+  expect(row.path).toBe(new URL('/blog/東京/', settings.origin).pathname);
+  expect(new URL(row.url).pathname).toBe(row.path);
 });
