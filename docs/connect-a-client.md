@@ -21,7 +21,7 @@ A Custom Design that renders Owner text another way, or a publishing setup that 
 
 ## 1. Choose the slug
 
-It must match `^[a-z0-9][a-z0-9.-]{0,62}$` and must not be one of Login's own paths: `auth`, `api`, `admin`, `login`, `editor`, `account`, `privacy`, `terms`, `legal`, `relay`. `bun run test` checks this.
+Use lowercase letters, digits, dots and hyphens, up to 63 characters, starting with a letter or a digit. Login keeps some names for its own pages. `bun run cms:config` refuses a slug Login can't serve.
 
 Login also refuses a retired slug: the slug of any Site that has left Login is never given to another. The template can't see that list, so pick a slug no earlier Client has used.
 
