@@ -62,6 +62,5 @@ jobs:
       - name: Upload only the staging Worker's assets
         run: bun scripts/deploy.ts --staging
         env:
-          SITE_ENV: staging
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

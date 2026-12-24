@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { loginUrl, site } from '#lib/config/site.ts';
+  import { site } from '#lib/config/site.ts';
+  import { loginUrl } from '#lib/config/target.ts';
 </script>
 <svelte:head>
   <title>{site.business.name}</title>

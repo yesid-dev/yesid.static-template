@@ -1,5 +1,4 @@
-import type { SiteSettings } from './config/site.ts';
-import { createSiteMap, type PageDefinition, type SiteMap } from './site-map.ts';
+import { createSiteMap, type AddressSettings, type PageDefinition, type SiteMap } from './site-map.ts';
 import { byteLength, loadCollections, MAX_SLUG_BYTES, shorten, type CollectionDefinition, type Entry, type PageText } from './content/collections.ts';
 
 type Row = SiteMap['rows'][number];
@@ -12,7 +11,7 @@ export interface PageDescription extends Row, PageText {
 }
 
 /** Addresses the site's own routes and language prefixes already use. */
-const reservedRoots = (settings: SiteSettings) => ['admin', '404', ...settings.languages.map(({ code }) => code)];
+const reservedRoots = (settings: AddressSettings) => ['admin', '404', ...settings.languages.map(({ code }) => code)];
 
 /** 64-bit FNV-1a of an entry's identity. It depends on nothing else, so other entries can never change it. */
 function identityCode(text: string): string {
@@ -34,7 +33,7 @@ const coded = (base: string, id: string) => {
  * A collection with a `slug` callback chose addresses from its content instead. Those move when content changes,
  * and entries whose callback addresses collide all get codes.
  */
-function entryPaths(entries: readonly Entry[], parentFor: (collection: string, language: string) => string, settings: SiteSettings, pages: readonly PageDefinition[]) {
+function entryPaths(entries: readonly Entry[], parentFor: (collection: string, language: string) => string, settings: AddressSettings, pages: readonly PageDefinition[]) {
   const languages = settings.languages.map(({ code }) => code);
   const pathOf = (parent: string, slug: string) => [parent, slug].filter(Boolean).join('/');
   const configPaths = new Set([
@@ -64,7 +63,7 @@ function entryPaths(entries: readonly Entry[], parentFor: (collection: string, l
 }
 
 export function createCatalog<const Definitions extends readonly CollectionDefinition[]>(
-  settings: SiteSettings, pages: readonly PageDefinition[], definitions: Definitions,
+  settings: AddressSettings, pages: readonly PageDefinition[], definitions: Definitions,
   sources: Readonly<Record<string, string>>
 ) {
   const entries = loadCollections(definitions, sources, settings.languages.map(({ code }) => code));

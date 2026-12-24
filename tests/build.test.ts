@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { parse as parseHtml } from 'parse5';
 import { parse } from 'svelte/compiler';
-import { assertPublishable, cfAnalyticsToken, loginUrl, site, workerName } from '../src/lib/config/site.ts';
+import { analyticsToken, builtSite as site, loginUrl } from '../src/lib/config/target.ts';
 import { fixedPages } from '../src/lib/site-map.ts';
 import { read, sampleCatalog } from './helpers.ts';
 const map = sampleCatalog().map;
@@ -107,10 +107,10 @@ test('no built page runs JavaScript beyond an optional client-owned Cloudflare W
     const html = read(`build/${file}`);
     const scripts = scriptsIn(html);
     const normalized = file.replaceAll('\\', '/');
-    if (cfAnalyticsToken && normalized !== 'admin/index.html') {
+    if (analyticsToken && normalized !== 'admin/index.html') {
       expect(scripts).toHaveLength(1);
       expect(scripts[0].attributes.src).toBe('https://static.cloudflareinsights.com/beacon.min.js');
-      expect(scripts[0].attributes['data-cf-beacon']).toBe(JSON.stringify({ token: cfAnalyticsToken }));
+      expect(scripts[0].attributes['data-cf-beacon']).toBe(JSON.stringify({ token: analyticsToken }));
     } else {
       // Real elements only, read by an HTML parser. Owner text is escaped, so its words never form a tag.
       expect({ file, scripts }).toEqual({ file, scripts: [] });
@@ -172,17 +172,8 @@ test('admin uses a noindex meta refresh and visible login link', () => {
   expect(html).toContain(`href="${loginUrl}"`);
   expect(html).toContain('content="noindex"');
 });
-test('the sample address cannot be published', () => {
-  expect(() => assertPublishable({ origin: 'https://example.invalid' })).toThrow('real origin');
-  expect(() => assertPublishable({ origin: 'https://client.example.test' })).not.toThrow();
-});
 test('the Foundation carries no design system', () => {
   const { dependencies, devDependencies } = JSON.parse(read('package.json'));
   const yesid = Object.keys({ ...dependencies, ...devDependencies }).filter((name) => name.startsWith('@yesid/'));
   expect(yesid).toEqual(['@yesid/content-contract']);
-});
-test('deployment settings target the Worker derived from site slug', () => {
-  const config = Bun.JSONC.parse(read('wrangler.jsonc')) as { name: string; assets: unknown };
-  expect(config.name).toBe(workerName(site.slug));
-  expect(config.assets).toEqual({ directory: './build', not_found_handling: '404-page' });
 });

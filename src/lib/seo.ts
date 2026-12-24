@@ -1,5 +1,5 @@
 import { createSeo } from '#domains/seo/index.ts';
-import { site } from './config/site.ts';
+import { builtSite } from './config/target.ts';
 import { pages } from './content/index.ts';
 
-export const seo = createSeo(site, pages);
+export const seo = createSeo(builtSite, pages);

@@ -71,9 +71,9 @@ collections:
             label: Texte
             i18n: true
             widget: text
-      - name: blog
-        label: Page du blog
-        file: "src/lib/content/blog.{{locale}}.json"
+      - name: projects
+        label: Page des projets
+        file: "src/lib/content/projects.{{locale}}.json"
         format: json
         i18n: true
         fields:
@@ -89,9 +89,9 @@ collections:
             label: Texte
             i18n: true
             widget: text
-      - name: projects
-        label: Page des projets
-        file: "src/lib/content/projects.{{locale}}.json"
+      - name: blog
+        label: Page du blog
+        file: "src/lib/content/blog.{{locale}}.json"
         format: json
         i18n: true
         fields:
