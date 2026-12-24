@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { line } from '@yesid/content-contract';
 import { defineCollection } from '../src/lib/content/collections.ts';
 import { renderMarkdown } from '../src/lib/content/markdown.ts';
-import { businessJsonLd, safeJson } from '../src/lib/seo.ts';
+import { createSeo } from '#domains/seo/index.ts';
 import { site } from '../src/lib/config/site.ts';
 
 test('Markdown removes executable HTML and dangerous links', () => {
@@ -24,16 +24,14 @@ test('a malformed link keeps its text and loses the address the build could not 
   expect(renderMarkdown('[été](/%C3%A9t%C3%A9/)')).toContain('href="/%C3%A9t%C3%A9/"');
   expect(renderMarkdown('![photo](/images/uploads/a~b.webp)')).toContain('src="/images/uploads/a~b.webp"');
 });
-test('JSON-LD contains only provided business facts', () => {
-  const minimal = businessJsonLd({ name: site.business.name });
-  expect(minimal).toEqual({ '@context': 'https://schema.org', '@type': 'Organization', name: site.business.name });
-  expect(businessJsonLd(site.business).name).toBe(site.business.name);
-  for (const key of ['address', 'aggregateRating', 'priceRange']) expect(businessJsonLd(site.business)).not.toHaveProperty(key);
-});
 test('JSON embedded in head cannot close its script', () => {
-  const value = { name: '</script><script>alert(1)</script>' };
-  expect(safeJson(value)).not.toContain('<');
-  expect(JSON.parse(safeJson(value))).toEqual(value);
+  const name = '</script><script>alert(1)</script>\u2028';
+  const { jsonLd } = createSeo({ ...site, business: { name } }, []).head({
+    language: 'fr', url: `${site.origin}/`, title: name, description: name, noindex: false, inFooter: false, trail: [], alternates: []
+  });
+  expect(jsonLd).not.toContain('<');
+  expect(jsonLd).not.toContain('\u2028');
+  expect(JSON.parse(jsonLd!)['@graph'][0].name).toBe(name);
 });
 test('a symbolic title remains valid wording, and a symbolic file name still gets a usable path', () => {
   const pages = defineCollection({

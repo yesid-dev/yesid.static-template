@@ -1,156 +1,86 @@
-import type {
-  SeoArticleInput,
-  SeoBusinessFacts,
-  SeoBusinessHours,
-  SeoGraphInput
-} from './types.ts';
+import type { SeoBusinessFacts, SeoPage, SeoSettings } from './types.ts';
 
-const openingHours = (hours: readonly SeoBusinessHours[]) =>
-  hours.map(({ days, opens, closes }) => ({
-    '@type': 'OpeningHoursSpecification',
-    dayOfWeek: days,
-    opens,
-    closes
-  }));
-
-export interface BusinessPage {
-  readonly url?: string;
-  readonly description?: string;
-  readonly logo?: string;
-}
-
-/** Facts-only business entity. Never fabricates address, aggregateRating, or priceRange. */
-export function businessJsonLd(facts: SeoBusinessFacts, { url, description, logo }: BusinessPage = {}) {
-  const sameAs = [facts.instagramUrl, facts.facebookUrl].filter((value): value is string => Boolean(value));
+/** Facts only. Never fabricates an address, a rating or a price range. */
+function business(facts: SeoBusinessFacts, id: string, url: string, description: string | undefined) {
+  const sameAs = [facts.instagramUrl, facts.facebookUrl].filter(Boolean);
   return {
-    '@context': 'https://schema.org',
     '@type': facts.type ?? 'Organization',
     name: facts.name,
-    ...(url ? { '@id': `${url}#business`, url } : {}),
+    '@id': id,
+    url,
     ...(description ? { description } : {}),
-    ...(logo ? { logo } : {}),
+    logo: new URL('/apple-touch-icon.png', url).href,
     ...(facts.phone ? { telephone: facts.phone } : {}),
     ...(facts.email ? { email: facts.email } : {}),
     ...(facts.serviceArea ? { areaServed: facts.serviceArea } : {}),
     ...(facts.googleProfileUrl ? { hasMap: facts.googleProfileUrl } : {}),
     ...(sameAs.length ? { sameAs } : {}),
-    ...(facts.hours?.length ? { openingHoursSpecification: openingHours(facts.hours) } : {})
-  };
-}
-
-export function articleJsonLd(article: SeoArticleInput) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: article.title,
-    description: article.description,
-    ...(article.url ? { mainEntityOfPage: article.url, url: article.url } : {}),
-    ...(article.datePublished ? { datePublished: article.datePublished } : {}),
-    ...(article.image ? { image: article.image } : {}),
-    ...(article.language ? { inLanguage: article.language } : {}),
-    ...(article.section ? { articleSection: article.section } : {}),
-    author: { '@type': 'Person', name: article.personName ?? article.authorName },
-    publisher: { '@type': 'Organization', name: article.authorName }
-  };
-}
-
-/**
- * Builds a single unified schema.org `@graph` per indexable page.
- * All `@id` links close internally with zero dangling references and zero fabricated claims.
- */
-export function buildJsonLdGraph(input: SeoGraphInput) {
-  const rootUrl = new URL('/', input.origin).href;
-  const businessId = `${rootUrl}#business`;
-  const practitionerId = input.business.practitionerName ? `${rootUrl}#practitioner` : undefined;
-  const websiteId = `${rootUrl}#website`;
-  const webpageId = `${input.canonical}#webpage`;
-  const breadcrumbId = `${input.canonical}#breadcrumb`;
-
-  const { '@context': _ignored, ...businessNode } = businessJsonLd(input.business, {
-    url: rootUrl,
-    description: input.businessDescription ?? input.description,
-    logo: input.logoUrl
-  });
-
-  const graph: Record<string, unknown>[] = [businessNode];
-
-  if (practitionerId && input.business.practitionerName) {
-    graph.push({
-      '@type': 'Person',
-      '@id': practitionerId,
-      name: input.business.practitionerName,
-      worksFor: { '@id': businessId }
-    });
-  }
-
-  graph.push({
-    '@type': 'WebSite',
-    '@id': websiteId,
-    url: rootUrl,
-    name: input.business.name,
-    inLanguage: [...input.languages],
-    publisher: { '@id': businessId }
-  });
-
-  graph.push({
-    '@type': 'WebPage',
-    '@id': webpageId,
-    url: input.canonical,
-    name: input.title,
-    description: input.description,
-    inLanguage: input.language,
-    isPartOf: { '@id': websiteId },
-    about: { '@id': businessId },
-    breadcrumb: { '@id': breadcrumbId },
-    ...(input.imageUrl ? { primaryImageOfPage: { '@type': 'ImageObject', url: input.imageUrl } } : {})
-  });
-
-  graph.push({
-    '@type': 'BreadcrumbList',
-    '@id': breadcrumbId,
-    itemListElement: input.breadcrumbs.map((crumb, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: crumb.name,
-      item: crumb.url
-    }))
-  });
-
-  if (input.faq && input.faq.length > 0) {
-    graph.push({
-      '@type': 'FAQPage',
-      '@id': `${input.canonical}#faq`,
-      url: input.canonical,
-      inLanguage: input.language,
-      mainEntity: input.faq.map((entry) => ({
-        '@type': 'Question',
-        name: entry.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: entry.answer
+    ...(facts.hours?.length
+      ? {
+          openingHoursSpecification: facts.hours.map(({ days, opens, closes }) => ({
+            '@type': 'OpeningHoursSpecification', dayOfWeek: days, opens, closes
+          }))
         }
-      }))
-    });
-  }
+      : {})
+  };
+}
 
-  if (input.article) {
+/** One schema.org `@graph` per page. Every `@id` it links to is in the graph. */
+export function jsonLdGraph(
+  page: SeoPage,
+  settings: SeoSettings,
+  { title, image, businessDescription }: { readonly title: string; readonly image?: string; readonly businessDescription?: string }
+) {
+  const root = new URL('/', settings.origin).href;
+  const businessId = `${root}#business`;
+  const practitioner = settings.business.practitionerName;
+  const practitionerId = `${root}#practitioner`;
+  const websiteId = `${root}#website`;
+  const webpageId = `${page.url}#webpage`;
+  const breadcrumbId = `${page.url}#breadcrumb`;
+
+  const graph: Record<string, unknown>[] = [
+    business(settings.business, businessId, root, businessDescription),
+    ...(practitioner ? [{ '@type': 'Person', '@id': practitionerId, name: practitioner, worksFor: { '@id': businessId } }] : []),
+    {
+      '@type': 'WebSite',
+      '@id': websiteId,
+      url: root,
+      name: settings.business.name,
+      inLanguage: settings.languages.map(({ code }) => code),
+      publisher: { '@id': businessId }
+    },
+    {
+      '@type': 'WebPage',
+      '@id': webpageId,
+      url: page.url,
+      name: title,
+      description: page.description,
+      inLanguage: page.language,
+      isPartOf: { '@id': websiteId },
+      about: { '@id': businessId },
+      breadcrumb: { '@id': breadcrumbId },
+      ...(image ? { primaryImageOfPage: { '@type': 'ImageObject', url: image } } : {})
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': breadcrumbId,
+      itemListElement: page.trail.map(({ name, url }, index) => ({ '@type': 'ListItem', position: index + 1, name, item: url }))
+    }
+  ];
+  if (page.published) {
     graph.push({
       '@type': 'BlogPosting',
-      '@id': `${input.canonical}#article`,
-      headline: input.article.headline,
-      description: input.article.description,
-      datePublished: input.article.datePublished,
-      inLanguage: input.language,
-      ...(input.article.section ? { articleSection: input.article.section } : {}),
-      ...(input.article.image ? { image: input.article.image } : input.imageUrl ? { image: input.imageUrl } : {}),
-      author: { '@id': practitionerId ?? businessId },
+      '@id': `${page.url}#article`,
+      headline: page.title,
+      description: page.description,
+      datePublished: page.published,
+      inLanguage: page.language,
+      ...(image ? { image } : {}),
+      author: { '@id': practitioner ? practitionerId : businessId },
       publisher: { '@id': businessId },
       mainEntityOfPage: { '@id': webpageId }
     });
   }
-
-  return {
-    '@context': 'https://schema.org',
-    '@graph': graph
-  };
+  return { '@context': 'https://schema.org', '@graph': graph };
 }

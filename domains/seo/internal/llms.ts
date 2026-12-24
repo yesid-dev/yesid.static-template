@@ -1,11 +1,5 @@
 import { escapeMarkdownLiteral } from './escape.ts';
-import type {
-  LlmsLanguageCorpus,
-  LlmsOptions,
-  LlmsPage,
-  SeoBusinessFacts,
-  SeoSiteSettings
-} from './types.ts';
+import type { SeoBusinessFacts, SeoPage, SeoSettings } from './types.ts';
 
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -32,40 +26,6 @@ function factLines(facts: SeoBusinessFacts): string[] {
   return lines;
 }
 
-/** Generates concise, grounded llms.txt index without fabricated ratings or claims. */
-export function llmsText(settings: SeoSiteSettings, pages: readonly LlmsPage[], options: LlmsOptions = {}): string {
-  const blocks: string[] = [`# ${escapeMarkdownLiteral(settings.business.name)}`];
-  if (options.summary) {
-    blocks.push(`> ${escapeMarkdownLiteral(options.summary)}`);
-  }
-  if (options.fullTextUrl) {
-    blocks.push(`Full structured reference across all languages: ${options.fullTextUrl}`);
-  }
-
-  for (const { code, label } of settings.languages) {
-    const lines = pages
-      .filter(({ language }) => language === code)
-      .map(({ title, description, url }) => `- [${escapeMarkdownLiteral(title)}](${url}): ${escapeMarkdownLiteral(description)}`);
-    if (lines.length) {
-      blocks.push([`## ${escapeMarkdownLiteral(label)}`, ...lines].join('\n'));
-    }
-  }
-
-  if (options.optionalPages?.length) {
-    const optionalLines = options.optionalPages.map(
-      ({ title, description, url }) => `- [${escapeMarkdownLiteral(title)}](${url}): ${escapeMarkdownLiteral(description)}`
-    );
-    blocks.push(['## Optional', ...optionalLines].join('\n'));
-  }
-
-  const facts = factLines(settings.business);
-  if (facts.length) {
-    blocks.push(['## Contact', ...facts].join('\n'));
-  }
-
-  return blocks.join('\n\n') + '\n';
-}
-
 /** Moves a page's own headings below its `###` title, so they never read as another page or language. */
 function nestHeadings(markdown: string): string {
   let inCode = false;
@@ -76,27 +36,36 @@ function nestHeadings(markdown: string): string {
   }).join('\n');
 }
 
-/** Generates complete structured Markdown reference (llms-full.txt) across all languages. */
-export function llmsFullText(
-  settings: SeoSiteSettings,
-  corpus: readonly LlmsLanguageCorpus[],
-  options: LlmsOptions = {}
-): string {
-  const blocks: string[] = [`# ${escapeMarkdownLiteral(settings.business.name)}`];
-  if (options.summary) {
-    blocks.push(`> ${escapeMarkdownLiteral(options.summary)}`);
-  }
+const opening = ({ business }: SeoSettings, summary: string | undefined) => [
+  `# ${escapeMarkdownLiteral(business.name)}`,
+  ...(summary ? [`> ${escapeMarkdownLiteral(summary)}`] : [])
+];
+const section = (heading: string, facts: readonly string[]) => (facts.length ? [[heading, ...facts].join('\n')] : []);
 
-  const facts = factLines(settings.business);
-  if (facts.length) {
-    blocks.push(['## Verified facts', ...facts].join('\n'));
-  }
+/** The short index: pages by language, footer pages as optional, and the contact facts. */
+export function llmsText(pages: readonly SeoPage[], settings: SeoSettings, summary: string | undefined): string {
+  const listed = pages.filter(({ noindex }) => !noindex);
+  const entries = (some: readonly SeoPage[]) => some.map(({ title, description, url }) =>
+    `- [${escapeMarkdownLiteral(title)}](${url}): ${escapeMarkdownLiteral(description)}`);
+  return [
+    ...opening(settings, summary),
+    `Full structured reference across all languages: ${new URL('/llms-full.txt', settings.origin).href}`,
+    ...settings.languages.flatMap(({ code, label }) =>
+      section(`## ${escapeMarkdownLiteral(label)}`, entries(listed.filter(({ language, inFooter }) => language === code && !inFooter)))),
+    ...section('## Optional', entries(listed.filter(({ inFooter }) => inFooter))),
+    ...section('## Contact', factLines(settings.business))
+  ].join('\n\n') + '\n';
+}
 
-  for (const lang of corpus) {
-    if (!lang.sections.length) continue;
-    const sectionBlocks = lang.sections.map(({ heading, body }) => `### ${escapeMarkdownLiteral(heading)}\n\n${nestHeadings(body.trim())}`);
-    blocks.push([`## ${escapeMarkdownLiteral(lang.label)}`, ...sectionBlocks].join('\n\n'));
-  }
-
-  return blocks.join('\n\n') + '\n';
+/** The complete reference: the facts, then every page's full text by language. */
+export function llmsFullText(pages: readonly SeoPage[], settings: SeoSettings, summary: string | undefined): string {
+  return [
+    ...opening(settings, summary),
+    ...section('## Verified facts', factLines(settings.business)),
+    ...settings.languages.flatMap(({ code, label }) => {
+      const own = pages.filter(({ language, noindex }) => language === code && !noindex);
+      return own.length ? [`## ${escapeMarkdownLiteral(label)}`, ...own.map(({ title, description, body, url }) =>
+        [`### ${escapeMarkdownLiteral(title)}`, nestHeadings([description, body].filter(Boolean).join('\n\n').trim()), `URL: ${url}`].join('\n\n'))] : [];
+    })
+  ].join('\n\n') + '\n';
 }

@@ -1,17 +1,3 @@
-import { llmsFullText } from '#domains/seo/index.ts';
-import { site } from '#lib/config/site.ts';
-import { content, pages } from '#lib/content/index.ts';
+import { seo } from '#lib/seo.ts';
 export const prerender = true;
-
-const corpus = site.languages.map(({ code, label }) => ({
-  code, label,
-  sections: pages.filter(({ language, noindex }) => language === code && !noindex).map(({ title, description, body, url }) => ({
-    heading: title,
-    body: [description, body, `URL: ${url}`].filter(Boolean).join('\n\n')
-  }))
-}));
-
-export const GET = () =>
-  new Response(llmsFullText(site, corpus, { summary: content[site.defaultLanguage].pages.home.description }), {
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-  });
+export const GET = () => new Response(seo.llmsFull(), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

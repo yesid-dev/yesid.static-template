@@ -8,6 +8,8 @@ export interface PageText {
   readonly description: string;
   readonly body?: string;
   readonly image?: string;
+  /** What the picture shows. Without it, a link preview uses the description. */
+  readonly imageAlt?: string;
   /** Set only for articles. A collection's other dates, such as an event's day, stay in its content. */
   readonly published?: string;
 }

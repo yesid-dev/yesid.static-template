@@ -3,8 +3,9 @@
   import { content, siteMap } from '#lib/content/index.ts';
   import ErrorSection from '#lib/sections/Error.svelte';
   import Seo from '#lib/components/Seo.svelte';
+  import { seo } from '#lib/seo.ts';
 </script>
-<Seo title={content[site.defaultLanguage].error.title} description={content[site.defaultLanguage].error.description} language={site.defaultLanguage} noindex />
+<Seo head={seo.head({ ...content[site.defaultLanguage].error, noindex: true })} />
 <main id="main">
 {#each site.languages as language (language.code)}
   <section lang={language.code}>

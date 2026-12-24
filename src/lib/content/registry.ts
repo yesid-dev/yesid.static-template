@@ -5,7 +5,7 @@ import { renderMarkdown } from './markdown.ts';
 export const collections = [
   defineCollection({
     name: 'posts', label: 'Blog', listing: 'blog', contract: postContract,
-    metadata: (data) => ({ title: data.title, description: data.description, body: data.body, image: data.photo || undefined, published: data.date }),
+    metadata: (data) => ({ title: data.title, description: data.description, body: data.body, image: data.photo || undefined, imageAlt: data.photoAlt || undefined, published: data.date }),
     present: (data) => ({ ...data, html: renderMarkdown(data.body) })
   }),
   defineCollection({

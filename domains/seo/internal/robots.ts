@@ -1,16 +1,10 @@
-import type { RobotsInput } from './types.ts';
+import type { SeoSettings } from './types.ts';
 
-/**
- * Generates robots.txt. Keeps /admin/ crawlable so search engines read its meta noindex tag.
- */
-export function robotsTxt({ origin, llmsUrl, disallow = [] }: RobotsInput): string {
-  const lines = ['User-agent: *', 'Allow: /'];
-  for (const path of disallow) {
-    lines.push(`Disallow: ${path}`);
-  }
-  lines.push(`Sitemap: ${new URL('/sitemap.xml', origin).href}`);
-  if (llmsUrl) {
-    lines.push(`# LLMs: ${llmsUrl}`);
-  }
-  return lines.join('\n') + '\n';
-}
+/** Nothing is disallowed: `/admin/` says noindex itself, and a blocked page's noindex can't be read. */
+export const robotsTxt = ({ origin }: SeoSettings): string => [
+  'User-agent: *',
+  'Allow: /',
+  `Sitemap: ${new URL('/sitemap.xml', origin).href}`,
+  `# LLMs: ${new URL('/llms.txt', origin).href}`,
+  ''
+].join('\n');

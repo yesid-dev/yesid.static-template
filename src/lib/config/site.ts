@@ -5,8 +5,6 @@ export const SITE_DOMAIN = 'example.invalid';
 /** Optional override if production DNS lives outside Cloudflare while staging stays on yesid.dev. */
 const STAGING_HOST_OVERRIDE: string | undefined = undefined;
 export const STAGING_HOST = STAGING_HOST_OVERRIDE ?? `staging.${SITE_DOMAIN}`;
-/** Deterministic fallback ISO date for sitemap <lastmod> when git metadata is unavailable. */
-export const SITE_UPDATED_DATE = '2026-12-15';
 
 function assertBareHost(host: string, label: string): string {
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(host)) {
