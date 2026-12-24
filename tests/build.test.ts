@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { parse as parseHtml } from 'parse5';
 import { parse } from 'svelte/compiler';
 import { analyticsToken, builtSite as site, loginUrl } from '../src/lib/config/target.ts';
+import { readable } from '../src/lib/content/read.ts';
 import { fixedPages } from '../src/lib/site-map.ts';
 import { read, sampleCatalog } from './helpers.ts';
 const map = sampleCatalog().map;
@@ -16,14 +17,15 @@ interface HtmlNode {
 /**
  * Elements in built HTML as a browser builds them, by parse5, which follows the HTML standard's parsing rules:
  * entities decoded, the first of duplicate attributes kept, nothing in comments, scripts or styles taken for a tag.
- * Template contents and SVG are included, so the checks below err on the strict side there.
+ * Template contents and SVG are included, so the checks below err on the strict side there. Text is never read:
+ * what an Owner wrote must not decide a test. `inside` keeps only what sits in that element.
  */
-function htmlElements(html: string) {
+function htmlElements(html: string, inside?: string) {
   const found: { name: string; attributes: Record<string, string> }[] = [];
-  const visit = (node: HtmlNode): void => {
-    if (node.tagName) found.push({ name: node.tagName, attributes: Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value])) });
-    for (const child of node.childNodes ?? []) visit(child);
-    if (node.content) visit(node.content);
+  const visit = (node: HtmlNode, within = !inside): void => {
+    if (node.tagName && within) found.push({ name: node.tagName, attributes: Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value])) });
+    for (const child of node.childNodes ?? []) visit(child, within || node.tagName === inside);
+    if (node.content) visit(node.content, within);
   };
   visit(parseHtml(html) as unknown as HtmlNode);
   return found;
@@ -125,6 +127,7 @@ test('every link written in the site\'s own code leads to a built page', () => {
   // Static href and src attributes in markup, from Svelte's parse tree. A value built in an expression isn't read.
   for (const file of code) {
     for (const value of staticLinks(read(`src/${file}`))) {
+      expect({ file, value, readable: readable(value) }).toEqual({ file, value, readable: true });
       const local = value.startsWith(site.origin) ? value.slice(site.origin.length) : value;
       if (!local.startsWith('/') || local.startsWith('//')) continue;
       const path = local.replace(/[?#].*$/, '');
@@ -156,14 +159,19 @@ test('exact 404 output provides every language home without JS', () => {
   }
 });
 test('footer pages are linked from the footer, not the menu', () => {
-  const html = read('build/index.html');
-  const footerStart = html.indexOf('<footer');
-  if (footerStart < 0) return; // A Custom Design may mark up its footer another way.
+  const linksIn = (element: string) => htmlElements(read('build/index.html'), element).flatMap(({ name, attributes }) => name === 'a' ? attributes.href ?? [] : []);
+  const footer = linksIn('footer');
+  if (footer.length === 0) return; // A Custom Design may mark up its footer another way.
   for (const { id } of fixedPages.filter(({ inFooter }) => inFooter)) {
-    const link = `href="${map.path(id, site.defaultLanguage)}"`;
-    expect(html.slice(footerStart)).toContain(link);
-    expect(html.slice(0, footerStart)).not.toContain(link);
+    expect(footer).toContain(map.path(id, site.defaultLanguage)!);
+    expect(linksIn('nav')).not.toContain(map.path(id, site.defaultLanguage)!);
   }
+});
+test('a page kept out of search names no canonical address and carries no business data', () => {
+  const elements = htmlElements(read('build/404.html'));
+  expect(elements.length).toBeGreaterThan(0);
+  expect(elements.filter(({ name, attributes }) => name === 'link' && attributes.rel === 'canonical')).toEqual([]);
+  expect(elements.filter(({ name }) => name === 'script')).toEqual([]);
 });
 test('admin uses a noindex meta refresh and visible login link', () => {
   const html = read('build/admin/index.html');

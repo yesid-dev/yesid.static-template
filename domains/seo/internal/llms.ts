@@ -1,3 +1,4 @@
+import { lexer } from 'marked';
 import { escapeMarkdownLiteral } from './escape.ts';
 import type { SeoBusinessFacts, SeoPage, SeoSettings } from './types.ts';
 
@@ -26,14 +27,14 @@ function factLines(facts: SeoBusinessFacts): string[] {
   return lines;
 }
 
-/** Moves a page's own headings below its `###` title, so they never read as another page or language. */
-function nestHeadings(markdown: string): string {
-  let inCode = false;
-  return markdown.split('\n').map((line) => {
-    if (/^ {0,3}(?:```|~~~)/.test(line)) inCode = !inCode;
-    return inCode ? line : line.replace(/^( {0,3})(#{1,6})(?=\s)/, (_, indent: string, marks: string) =>
-      indent + '#'.repeat(Math.min(6, Math.max(4, marks.length + 2))));
-  }).join('\n');
+/** Keeps a page's own headings below its `###` title and its code blocks closed, so nothing reads as another page. */
+function nested(markdown: string): string {
+  return lexer(markdown).map((token) => {
+    if (token.type === 'heading') return `${'#'.repeat(Math.min(6, Math.max(4, token.depth + 2)))} ${token.text.replace(/\s+/g, ' ')}${/\n*$/.exec(token.raw)?.[0]}`;
+    const fence = token.type === 'code' ? /^ {0,3}(`{3,}|~{3,})/.exec(token.raw)?.[1] : undefined;
+    const closed = !fence || new RegExp(`\\n {0,3}${fence}${fence[0]}*\\s*$`).test(token.raw);
+    return closed ? token.raw : `${token.raw.trimEnd()}\n${fence}\n\n`;
+  }).join('').trim();
 }
 
 const opening = ({ business }: SeoSettings, summary: string | undefined) => [
@@ -65,7 +66,7 @@ export function llmsFullText(pages: readonly SeoPage[], settings: SeoSettings, s
     ...settings.languages.flatMap(({ code, label }) => {
       const own = pages.filter(({ language, noindex }) => language === code && !noindex);
       return own.length ? [`## ${escapeMarkdownLiteral(label)}`, ...own.map(({ title, description, body, url }) =>
-        [`### ${escapeMarkdownLiteral(title)}`, nestHeadings([description, body].filter(Boolean).join('\n\n').trim()), `URL: ${url}`].join('\n\n'))] : [];
+        [`### ${escapeMarkdownLiteral(title)}`, nested([description, body].filter(Boolean).join('\n\n')), `URL: ${url}`].join('\n\n'))] : [];
     })
   ].join('\n\n') + '\n';
 }
