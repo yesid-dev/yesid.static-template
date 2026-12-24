@@ -30,7 +30,7 @@ function factLines(facts: SeoBusinessFacts): string[] {
 /** Keeps a page's own headings below its `###` title and its code blocks closed, so nothing reads as another page. */
 function nested(markdown: string): string {
   return lexer(markdown).map((token) => {
-    if (token.type === 'heading') return `${'#'.repeat(Math.min(6, Math.max(4, token.depth + 2)))} ${token.text}${/\n*$/.exec(token.raw)?.[0]}`;
+    if (token.type === 'heading') return `${'#'.repeat(Math.min(6, Math.max(4, token.depth + 2)))} ${token.text.replace(/\s+/g, ' ')}${/\n*$/.exec(token.raw)?.[0]}`;
     const fence = token.type === 'code' ? /^ {0,3}(`{3,}|~{3,})/.exec(token.raw)?.[1] : undefined;
     const closed = !fence || new RegExp(`\\n {0,3}${fence}${fence[0]}*\\s*$`).test(token.raw);
     return closed ? token.raw : `${token.raw.trimEnd()}\n${fence}\n\n`;

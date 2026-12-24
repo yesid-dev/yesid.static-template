@@ -11,8 +11,13 @@ function documentTitle(title: string, brand: string): string {
 
 /** A web address for an Owner's picture, or nothing when what they saved isn't one. */
 function pictureUrl(path: string | undefined, origin: string): string | undefined {
-  const url = path?.trim() ? URL.parse(path.trim(), origin) : null;
-  return url && ['https:', 'http:'].includes(url.protocol) ? url.href : undefined;
+  try {
+    const url = new URL(path?.trim() || 'none:', origin);
+    // The build decodes every address it meets, and stops on one it can't.
+    return ['https:', 'http:'].includes(url.protocol) && decodeURI(url.pathname + url.hash) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The page's own picture, or the language's share card, whose size is known. */

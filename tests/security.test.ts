@@ -32,12 +32,13 @@ test('a mistyped picture address counts as no picture, wherever its field sits',
     gallery: list('Gallery', group('Item', { photo: picture })), plain: list('Plain', picture)
   });
   const filled = (photo: string) => ({ photo, note: `Voir ${photo}`, card: { photo }, gallery: [{ photo }], plain: [photo] });
-  for (const bad of ['http://[', '/%ZZ', 'javascript:alert(1)', 'data:text/html,x']) {
+  for (const bad of ['http://[', '/%ZZ', 'javascript:alert(1)', 'data:text/html,x', '   ']) {
     expect(readContent(contract, filled(bad))).toEqual({ photo: '', note: `Voir ${bad}`, card: { photo: '' }, gallery: [{ photo: '' }], plain: [''] });
   }
   for (const good of ['/images/uploads/a~b.webp', '/images/uploads/%C3%A9t%C3%A9.webp', 'https://example.test/a.webp', '']) {
     expect(readContent(contract, filled(good))).toEqual(filled(good));
   }
+  expect(readContent(contract, filled(' /images/uploads/a.webp ')).photo).toBe('/images/uploads/a.webp');
 });
 test('JSON embedded in head cannot close its script', () => {
   const name = '</script><script>alert(1)</script>\u2028';

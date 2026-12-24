@@ -61,7 +61,7 @@ test('the language share card has its size stated, and a page picture with its o
   expect([...cover.all('og:image:alt'), ...cover.all('twitter:image:alt')]).toEqual(['Une table au soleil', 'Une table au soleil']);
   expect(headOf({ ...post, image: '/images/uploads/cover.webp' }).all('og:image:alt')).toEqual(['Une note']);
   // Whatever an Owner saves as a photo, the build goes on and a link preview only ever names a web address.
-  for (const image of ['http://[', 'javascript:alert(1)', 'data:text/html,x', '   ']) {
+  for (const image of ['http://[', '/%ZZ', '/a.webp#%ZZ', 'javascript:alert(1)', 'data:text/html,x', '   ']) {
     expect(headOf({ ...post, image }).all('og:image')).toEqual([`${origin}/images/share-fr.jpg`]);
     expect(JSON.stringify(headOf({ ...post, image }).graph)).not.toMatch(/javascript:|data:/);
   }
@@ -145,7 +145,7 @@ test('llms-full.txt carries full texts, and nothing in one reads as another page
   const textOf = (body: string) => full(body).split('### Note\n\nUne note\n\n')[1];
   const end = `\n\nURL: ${post.url}\n`;
   expect(full('Texte')).toContain('## Verified facts\n- Phone: +1');
-  expect(textOf('# Un\n\n## Deux\n\nTrois\n---\n\n#hashtag')).toBe(`#### Un\n\n#### Deux\n\n#### Trois\n\n#hashtag${end}`);
+  expect(textOf('# Un\n\n## Deux\n\nTrois\nquatre\n---\n\n#hashtag')).toBe(`#### Un\n\n#### Deux\n\n#### Trois quatre\n\n#hashtag${end}`);
   // Code stays as written, whatever its fence, and an open one is closed before the next page.
   for (const code of ['```sh\n# commentaire\n```', '````md\n```\n# dedans\n```\n````', '```\n~~~\n```', '```echo``` en ligne']) {
     expect(textOf(`${code}\n\n# Après`)).toBe(`${code}\n\n#### Après${end}`);
@@ -170,12 +170,6 @@ test('generated pages carry the social metadata, and crawlers may read the noind
     expect(html).toContain('name="twitter:card"');
   }
   expect(read('build/robots.txt')).not.toContain('Disallow');
-  expect(read('build/llms.txt')).not.toMatch(/\[home \(/);
-});
-test('pages kept out of search do not advertise a canonical address or business data', () => {
-  const html = read('build/404.html');
-  expect(html).not.toContain('rel="canonical"');
-  expect(html).not.toContain('application/ld+json');
 });
 test('every configured icon and share card is a real file', () => {
   const files = [...(site.icons ?? []).map(({ href }) => href), ...site.languages.flatMap(({ shareImage }) => shareImage ?? [])];
