@@ -8,7 +8,7 @@ The sample business is fake. Publishing is off until a repository enables it, an
 
 ## Start a client site
 
-You need Bun (`.bun-version`) and Node 24 (`.node-version`).
+You need Bun (`.bun-version`) and Node 26 or newer (`.node-version`).
 
 1. Create a private repository: `gh repo create <owner>/<repo> --private --template yesid-dev/yesid.static-template --clone`. Then run `bun install --frozen-lockfile`.
 2. Set the site's facts in `src/lib/config/site.ts`: domain, slug, repository, languages and Business Facts. Leave out what you don't know: nothing is published for a missing fact.
